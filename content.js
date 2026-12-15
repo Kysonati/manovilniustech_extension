@@ -1137,6 +1137,9 @@
     if (md?.items) {
       const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
       for (const m0 of md.items) {
+        // Moodle-only tasks the student removed from the list (kept hidden across syncs)
+        const hid = isHiddenMoodle(m0);
+        if (hid && !showHidden) continue;
         // a deadline the student set themselves wins over Moodle's (or fills in a missing one)
         const own = data.dueOverrides?.[`m:${m0.cmid || m0.id}`];
         const m = own ? { ...m0, noDue: false, time: Math.floor(new Date(`${own.date}T${own.time || "23:59"}`) / 1000) } : m0;
@@ -1153,6 +1156,7 @@
         if (officialGrades.has(m.cmid)) last.grade = officialGrades.get(m.cmid);
         else if (moodleGrade10(last.work) !== null) { last.grade = moodleGrade10(last.work); last.fromMoodle = true; }
         if (own) { last.ownDue = true; if (!own.time) { last.time = ""; } }
+        if (hid) last.hidden = true;
         if (m.noDue) {
           // no deadline: placed on the day the grade was written (site first, then Moodle), else "Be termino"
           const gd = officialDates.get(m.cmid) || (m.gradedAt && last.grade !== null && last.grade !== undefined ? ymd(new Date(m.gradedAt * 1000)) : "");
@@ -1176,6 +1180,16 @@
     const head = `${MONTHS_GEN[d.getMonth()].replace(/^./, (c) => c.toUpperCase())} ${d.getDate()} d., ${wd}`;
     const rel = n === 0 ? "šiandien" : n === 1 ? "rytoj" : n > 1 ? `po ${n} d.` : `prieš ${-n} d.`;
     return { head, rel, n };
+  }
+
+  // ---------- hidden Moodle-only tasks ----------
+  let showHidden = false;
+  const hiddenKey = (m) => `${m.cmid || m.id}`;
+  const isHiddenMoodle = (m) => (data.hiddenMoodle || []).includes(hiddenKey(m));
+  function setHiddenMoodle(m, on) {
+    const set = new Set(data.hiddenMoodle || []);
+    on ? set.add(hiddenKey(m)) : set.delete(hiddenKey(m));
+    data.hiddenMoodle = [...set];
   }
 
   // ---------- filters (kept in data.tlFilter) ----------
@@ -1320,6 +1334,9 @@
       items.length ? el("div", { class: "vtp-timeline" }, ...line) : el("div", { class: "vtp-empty" }, dlLoading ? "" : filterActive() ? "Pagal pasirinktus filtrus nieko nerasta." : "Atsiskaitymų nėra."),
       undated.length ? el("h4", { class: "vtp-section vtp-section-undated" }, "Be termino", el("span", { class: "vtp-section-count" }, String(undated.length))) : null,
       undated.length ? el("div", { class: "vtp-undated" }, ...undated.map(renderItem)) : null,
+      (data.hiddenMoodle || []).length && cur ? el("div", { class: "vtp-hidden-info" },
+        `Pašalintų Moodle užduočių: ${(data.hiddenMoodle || []).length}. `,
+        el("button", { class: "vtp-flt-clear", type: "button", onclick: () => { showHidden = !showHidden; render(); } }, showHidden ? "Slėpti jas" : "Rodyti jas")) : null,
       el("div", { class: "vtp-help" }, cur
         ? "Egzaminų datos imamos iš svetainės, užduotys ir testai iš Moodle (atnaujinama fone kas valandą). Ko trūksta, gali pridėti pats."
         : mo()
@@ -1445,7 +1462,7 @@
     );
     // outline by state: green = submitted/done, orange = submitted late, red = overdue and not submitted
     const state = itemState(it);
-    return el("div", { class: `vtp-item vtp-item-${it.kind}` + (state ? ` vtp-state-${state}` : "") + (it.done && it.kind === "custom" ? " vtp-item-done" : "") },
+    return el("div", { class: `vtp-item vtp-item-${it.kind}` + (it.hidden ? " vtp-item-hidden" : "") + (state ? ` vtp-state-${state}` : "") + (it.done && it.kind === "custom" ? " vtp-item-done" : "") },
       row,
       fbOpen ? el("div", { class: "vtp-feedback vtp-feedback-tl" }, el("strong", {}, "Dėstytojo komentaras:"), el("br"), String(fb.feedback).replace(/ /g, " ").trim()) : null);
   }
@@ -1620,6 +1637,9 @@
           el("span", {}, `${kindLabel}: ${it.linked || String(it.title).split(/\s+\/\s+/)[0]}`)),
         el("div", { class: "vtp-modal-body" }, ...fields),
         el("div", { class: "vtp-modal-footer" },
+          it.kind === "moodle" && !it.linked ? el("button", { class: "vtp-modal-del", type: "button", onclick: () => {
+            setHiddenMoodle(it.src, !it.hidden); save(); closeEditor(); render();
+          } }, it.hidden ? "Grąžinti į sąrašą" : "Pašalinti iš sąrašo") : null,
           it.kind === "custom" ? el("button", { class: "vtp-modal-del", type: "button", onclick: () => {
             if (!confirm("Ištrinti šį įrašą?")) return;
             data.custom = (data.custom || []).filter((x) => x !== it.ref); save(); closeEditor(); render();
