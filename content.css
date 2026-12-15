@@ -309,3 +309,30 @@ textarea.vtp-minput { height: auto; resize: vertical; line-height: 1.4; }
 .vtp-btn-count { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; line-height: 18px; font-size: 11px; text-align: center; color: #fff; background: #5bb5d5; border-radius: 2px; }
 .vtp-btn .fa { margin-right: 2px; }
 .vtp-flt-info-closed { margin: -6px 0 12px; }
+
+/* ---------- "Ko reikia egzamine?" ---------- */
+.vtp-need-row td { background: #fafbfc; }
+.vtp-need-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vtp-need-label { font-weight: 600; margin-right: 6px; }
+.vtp-need-label small { font-weight: 400; color: #8a99a6; }
+.vtp-need { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 8px; background: #fff; border: 1px solid #ccc; border-radius: 2px; font-size: 13px; cursor: pointer; color: #2c3e50; }
+.vtp-need:hover { border-color: #5bb5d5; }
+.vtp-need-t { color: #8a99a6; font-size: 12px; }
+.vtp-need-t::after { content: " →"; }
+.vtp-need-e { font-weight: 700; }
+.vtp-need-on { border-color: #5bb5d5; background: #f0f8fc; }
+.vtp-need-no { cursor: default; opacity: .55; }
+.vtp-need-no .vtp-need-e { color: #c0392b; }
+.vtp-need-hint { margin-top: 6px; font-size: 12px; color: #8a99a6; }
+
+/* ---------- pinned items in the site's left menu ---------- */
+.sidebar-menu > li.vtp-pin > a { position: relative; }
+.vtp-pin-x { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 18px; line-height: 1; opacity: 0; cursor: pointer; }
+.sidebar-menu > li.vtp-pin > a:hover .vtp-pin-x { opacity: .7; }
+.vtp-pin-x:hover { opacity: 1 !important; }
+.vtp-pinnable { position: relative; }
+.vtp-pin-add { display: inline-block; margin-left: 6px; padding: 0 3px; opacity: 0; cursor: pointer; font-size: 12px; transition: opacity .1s; }
+.vtp-pinnable:hover .vtp-pin-add { opacity: .55; }
+.vtp-pin-add:hover { opacity: 1 !important; }
+.vtp-pin-add.vtp-pin-on { opacity: .8; }
+.vtp-pin-add .fa { transform: rotate(45deg); }

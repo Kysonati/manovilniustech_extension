@@ -448,7 +448,8 @@
     const textHolder = [...link.querySelectorAll("*")].reverse().find((n) => upper(n.textContent) && n.children.length === 0) || link;
     textHolder.textContent = VIEWS[v].label;
     it.classList.add("vtp-tab");
-    it.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); showPane(tabBar, v); }, true);
+    it.querySelectorAll(".vtp-pin-add").forEach((n) => n.remove());
+    it.addEventListener("click", (e) => { if (e.target.closest(".vtp-pin-add")) return; e.preventDefault(); e.stopPropagation(); showPane(tabBar, v); }, true);
     return it;
   }
 
@@ -461,7 +462,7 @@
     const siteItems = [...tabBar.children];
     for (const v of Object.keys(VIEWS)) { ourItems[v] = makeTabItem(item, v); tabBar.appendChild(ourItems[v]); }
     // clicking any of the site's own tabs hides our pane again
-    siteItems.forEach((c) => c.addEventListener("click", hidePane, true));
+    siteItems.forEach((c) => c.addEventListener("click", (e) => { if (!e.target.closest(".vtp-pin-add")) hidePane(); }, true));
     const fromHash = Object.keys(VIEWS).find((v) => location.hash === VIEWS[v].hash);
     if (fromHash) showPane(tabBar, fromHash);
     return true;
@@ -766,6 +767,32 @@
     return out;
   }
 
+  // "Ko reikia egzamine?": the lowest whole exam grade that gives each final grade (5..10).
+  // final = round(kaupiamasis + egzaminas × GA%), .5 goes up; an exam below 5 fails the subject.
+  function examNeed(s, r, target) {
+    const base = Math.min(10, r.kaup + (s.bonus || 0));
+    const e = (target - 0.5 - base) / ((s.ga || 0) / 100);
+    const need = Math.max(5, Math.ceil(e - 1e-9));
+    return need > 10 ? null : need;
+  }
+  function examNeedRow(s, r) {
+    const others = r.missing.filter((m) => m !== "egzaminas");
+    const cells = [5, 6, 7, 8, 9, 10].map((t) => {
+      const n = examNeed(s, r, t);
+      return el("button", {
+        class: "vtp-need" + (n === null ? " vtp-need-no" : "") + (n !== null && (s.exam ?? null) === n ? " vtp-need-on" : ""), type: "button",
+        title: n === null ? `Galutinio ${t} gauti nebeįmanoma` : `Galutiniam ${t} reikia egzamino ${n}. Spausk, kad įrašytum.`,
+        disabled: n === null || null,
+        onclick: () => { s.exam = n; save(); render(); }
+      }, el("span", { class: "vtp-need-t" }, String(t)), el("span", { class: "vtp-need-e" }, n === null ? "✕" : String(n)));
+    });
+    return el("tr", { class: "vtp-sub-row vtp-need-row" }, el("td", { colspan: 5 },
+      el("div", { class: "vtp-need-wrap" },
+        el("span", { class: "vtp-need-label" }, "Ko reikia egzamine?", el("small", {}, " (norimas galutinis → kiek reikia egzamine)")),
+        ...cells),
+      others.length ? el("div", { class: "vtp-need-hint" }, `Skaičiuota be: ${others.join(", ")}. Įrašius ir juos (ar spėjimus), skaičiai pasikeis.`) : null));
+  }
+
   function renderSubject(code, s, r) {
     const hasParts = (a) => !!(a.parts && a.parts.length);
     const rows = (s.assessments || []).flatMap((a) => [el("tr", { class: a.actual !== null && a.actual !== undefined ? "" : "vtp-pred-row", "data-key": keyOf(a) },
@@ -813,6 +840,8 @@
         el("td", {}, "")
       ));
     }
+
+    if (s.ga > 0 && (s.examActual === null || s.examActual === undefined)) rows.push(examNeedRow(s, r));
 
     const weightWarn = r.usedWeight > (s.ta || 0) + 0.01
       ? el("div", { class: "vtp-warn" }, `Užduočių svoriai (${fmt(r.usedWeight, 0)}%) viršija TA dalį (${fmt(s.ta, 0)}%).`) : null;
@@ -1820,11 +1849,95 @@
   }
 
 
+  // ---------- pinned pages / tabs in the site's left menu ----------
+  // data.pins = [{ id, title, url, tab }]: url = page, tab = text of a tab on that page to open
+  const PIN_OPEN = "vtp:openTab";
+  const pinIcon = () => el("i", { class: "fa fa-thumb-tack" });
+  function pinMenu() { return document.querySelector("ul.sidebar-menu"); }
+  function renderPins() {
+    const ul = pinMenu();
+    if (!ul) return;
+    ul.querySelectorAll(":scope > li.vtp-pin").forEach((n) => n.remove());
+    const first = ul.querySelector(":scope > li");
+    let after = first;
+    for (const p of data.pins || []) {
+      const li = el("li", { class: "vtp-pin" },
+        el("a", { href: p.url, title: p.tab ? `${p.title} (${p.url})` : p.url, onclick: (e) => openPin(e, p) },
+          pinIcon(), el("span", {}, p.title),
+          el("span", { class: "vtp-pin-x", title: "Atsegti", onclick: (e) => { e.preventDefault(); e.stopPropagation(); data.pins = data.pins.filter((x) => x.id !== p.id); save(); renderPins(); decoratePinnables(true); } }, "×")));
+      if (after) after.after(li); else ul.prepend(li);
+      after = li;
+    }
+  }
+  function openPin(e, p) {
+    if (!p.tab) return;
+    const [path] = p.url.split("#");
+    if (path === location.pathname + location.search) { e.preventDefault(); clickTab(p.tab); return; }
+    try { sessionStorage.setItem(PIN_OPEN, p.tab); } catch (err) { /* ignore */ }
+  }
+  function clickTab(text) {
+    const want = upper(text);
+    const all = [...document.querySelectorAll("ul.nav-tabs > li > a, #results_global_tabs > li > a")].filter((x) => upper(x.textContent) === want);
+    const a = all.find((x) => x.offsetParent !== null) || all[0];
+    if (a) { a.click(); return true; }
+    return false;
+  }
+  const isPinned = (url, tab) => (data.pins || []).some((p) => p.url === url && (p.tab || "") === (tab || ""));
+  function togglePin(title, url, tab) {
+    data.pins = data.pins || [];
+    if (isPinned(url, tab)) data.pins = data.pins.filter((p) => !(p.url === url && (p.tab || "") === (tab || "")));
+    else data.pins.push({ id: uid(), title: norm(title).slice(0, 40), url, tab: tab || "" });
+    save(); renderPins(); decoratePinnables(true);
+  }
+  function pinButton(getPin) {
+    const { url, tab } = getPin();
+    const on = isPinned(url, tab);
+    const b = el("span", { class: "vtp-pin-add" + (on ? " vtp-pin-on" : ""), title: on ? "Atsegti iš šoninio meniu" : "Prisegti šoniniame meniu", role: "button" }, pinIcon());
+    b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); const x = getPin(); togglePin(x.title, x.url, x.tab); });
+    return b;
+  }
+  // a pin icon on the menu's sub-pages and on every tab of the page (shown on hover)
+  function decoratePinnables(refresh) {
+    if (refresh) document.querySelectorAll(".vtp-pin-add").forEach((n) => n.remove());
+    const ul = pinMenu();
+    if (ul) ul.querySelectorAll(".treeview-menu a[href]").forEach((a) => {
+      const href = a.getAttribute("href");
+      if (!href || href === "#" || href.startsWith("javascript") || a.querySelector(".vtp-pin-add")) return;
+      const url = new URL(href, location.href);
+      if (url.origin !== location.origin) return;
+      a.classList.add("vtp-pinnable");
+      a.appendChild(pinButton(() => ({ title: a.textContent, url: url.pathname + url.search, tab: "" })));
+    });
+    document.querySelectorAll("ul.nav-tabs > li > a, #results_global_tabs > li > a").forEach((a) => {
+      if (a.querySelector(".vtp-pin-add") || !norm(a.textContent)) return;
+      const li = a.closest("li");
+      a.classList.add("vtp-pinnable");
+      a.appendChild(pinButton(() => {
+        const title = norm(a.textContent);
+        // our own tabs have their own address (#vtp…)
+        const v = li?.id?.startsWith("vtp-tab-") ? li.id.slice(8) : null;
+        return v ? { title, url: location.pathname + VIEWS[v].hash, tab: title } : { title, url: location.pathname + location.search, tab: title };
+      }));
+    });
+  }
+  function setupPins() {
+    renderPins();
+    decoratePinnables();
+    let t = null;
+    new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => { if (pinMenu() && !pinMenu().querySelector(":scope > li.vtp-pin") && (data.pins || []).length) renderPins(); decoratePinnables(); }, 300); })
+      .observe(document.body, { childList: true, subtree: true });
+    // came from a pinned tab on another page: open that tab once the page has drawn it
+    let want = null;
+    try { want = sessionStorage.getItem(PIN_OPEN); sessionStorage.removeItem(PIN_OPEN); } catch (e) { /* ignore */ }
+    if (want) { let n = 0; const iv = setInterval(() => { if (clickTab(want) || ++n > 40) clearInterval(iv); }, 250); }
+  }
+
   // ---------- boot ----------
   async function boot() {
     await load();
     await loadMoodleCache();
     readWeekAnchor();
+    setupPins();
     // the timetable page loads its "Mano šio semestro" part later
     if (location.pathname.startsWith("/timetable")) {
       const mo2 = new MutationObserver(() => injectTimetableButton());
