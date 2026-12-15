@@ -336,3 +336,66 @@ textarea.vtp-minput { height: auto; resize: vertical; line-height: 1.4; }
 .vtp-pin-add:hover { opacity: 1 !important; }
 .vtp-pin-add.vtp-pin-on { opacity: .8; }
 .vtp-pin-add .fa { transform: rotate(45deg); }
+
+/* =================== home page: "Mano skydelis" =================== */
+#vtp-home { margin-bottom: 20px; }
+.vtp-home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0 20px; align-items: start; }
+.vtp-home-grid .vtp-hbox { margin-bottom: 20px; }
+.vtp-hbox .box-body { padding: 12px 15px 14px; }
+.vtp-hbox .box-tools .btn { margin-left: 3px; }
+.vtp-hempty { color: #8a99a6; padding: 6px 0; }
+.vtp-hok { color: #2e7d32; }
+.vtp-hsub { color: #5b6b78; font-size: 12px; margin-bottom: 8px; }
+.vtp-hlinks { display: flex; gap: 16px; justify-content: flex-end; margin-top: 10px; }
+.vtp-hlink { background: none; border: 0; padding: 0; color: #4aa3d0; font-size: 12px; font-weight: 600; text-transform: uppercase; cursor: pointer; }
+.vtp-hlink:hover { text-decoration: underline; }
+.vtp-hwarn { margin-top: 10px; padding: 7px 10px; background: #fdf5f4; border: 1px solid #edcfcb; color: #a0362b; font-size: 13px; }
+.vtp-home-hidden { text-align: right; font-size: 12px; color: #8a99a6; margin-top: -6px; }
+/* lectures */
+.vtp-lecs { display: flex; flex-direction: column; }
+.vtp-lec { display: grid; grid-template-columns: 92px 1fr auto; grid-template-areas: "time main room" "time main state"; column-gap: 12px; padding: 8px 0; border-top: 1px solid #f0f2f4; }
+.vtp-lec:first-child { border-top: 0; }
+.vtp-lec-time { grid-area: time; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vtp-lec-main { grid-area: main; min-width: 0; }
+.vtp-lec-subj { font-weight: 600; }
+.vtp-lec-meta { font-size: 12px; color: #8a99a6; }
+.vtp-lec-room { grid-area: room; text-align: right; font-size: 13px; }
+.vtp-lec-state { grid-area: state; text-align: right; font-size: 12px; color: #1d7fb0; font-weight: 600; }
+.vtp-lec-past { opacity: .45; }
+.vtp-lec-now { background: #f0f8fc; margin: 0 -15px; padding: 8px 15px; box-shadow: inset 3px 0 0 #5bb5d5; }
+/* week timetable */
+.vtp-week { margin-top: 12px; border-top: 1px solid #f0f2f4; padding-top: 10px; }
+.vtp-week-nav { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; font-weight: 600; }
+.vtp-week-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.vtp-week-day { background: #fafbfc; border: 1px solid #eef1f4; padding: 6px; min-width: 0; }
+.vtp-week-today { border-color: #5bb5d5; }
+.vtp-week-head { font-weight: 700; font-size: 12px; margin-bottom: 4px; }
+.vtp-week-lec { background: #fff; border: 1px solid #e3e8ec; padding: 4px 6px; margin-bottom: 4px; font-size: 12px; }
+.vtp-week-time { font-weight: 600; }
+.vtp-week-subj { line-height: 1.25; }
+.vtp-week-room, .vtp-week-none { color: #8a99a6; font-size: 11px; }
+/* next lecture */
+.vtp-hnext-in { font-size: 26px; font-weight: 700; color: #1d7fb0; line-height: 1.1; }
+.vtp-hnext-subj { font-size: 16px; font-weight: 600; margin-top: 4px; }
+.vtp-hnext-meta { color: #5b6b78; font-size: 13px; }
+.vtp-hnext-room { margin-top: 6px; font-size: 14px; }
+.vtp-hnext-room small { color: #8a99a6; }
+.vtp-hnow { margin-top: 10px; margin-bottom: 0; }
+/* deadlines, grades, exams */
+.vtp-hdls, .vtp-hgrades, .vtp-hexams { display: flex; flex-direction: column; }
+.vtp-hdl, .vtp-hgrade, .vtp-hexam { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-top: 1px solid #f0f2f4; }
+.vtp-hdl:first-child, .vtp-hgrade:first-child, .vtp-hexam:first-child { border-top: 0; }
+.vtp-hdl-day { flex: 0 0 74px; font-weight: 600; font-size: 13px; }
+.vtp-hdl-day small { color: #8a99a6; font-weight: 400; }
+.vtp-hdl-today { color: #c0392b; }
+.vtp-hdl-main { flex: 1 1 auto; min-width: 0; }
+.vtp-hdl-title { font-weight: 600; }
+.vtp-hdl-sub { font-size: 12px; color: #8a99a6; }
+.vtp-hdl-state { flex: 0 0 auto; text-align: right; font-size: 12px; }
+.vtp-hdl-ok .vtp-hdl-title { color: #5b6b78; }
+.vtp-hgrade .vtp-big-grade { flex: 0 0 46px; font-size: 26px; }
+.vtp-hexam-in { flex: 0 0 74px; font-weight: 700; color: #1d7fb0; }
+.vtp-hexam-soon { color: #c0392b; }
+
+/* the site's red "Reikia pagalbos?" pop-up keeps coming back: hidden */
+#feedback-btn { display: none !important; }

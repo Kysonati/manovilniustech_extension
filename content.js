@@ -1748,67 +1748,81 @@
   }
 
   // Weekly lectures of this semester -> repeating events (every week, or every 2nd week for "1"/"2")
+  // /timetable/site/my-timetable -> this semester's weekly lectures
+  async function fetchTimetable() {
+    readWeekAnchor();
+    const doc = await getHtml("/timetable/site/my-timetable");
+    const range = norm(doc.querySelector("h3.table-header")?.textContent || doc.body.textContent).match(/(\d{4}\.\d{2}\.\d{2})\s*-\s*(\d{4}\.\d{2}\.\d{2})/);
+    if (!range) throw new Error("no-range");
+    const title = norm(doc.body.textContent).match(/\d{4}-\d{4} m\.m\. \S+ semestro/)?.[0] || "Paskaitos";
+    const lectures = [];
+    for (const t of readTables(doc)) {
+      const iTime = col(t.headers, /^LAIKAS/), iWeek = col(t.headers, /^SAVAITĖ/), iSub = col(t.headers, /^POGRUPIS/),
+        iSubj = col(t.headers, /^DALYKAS/), iRoom = col(t.headers, /^AUDITORIJA/), iLect = col(t.headers, /^DĖSTYTOJAS/), iType = col(t.headers, /^TIPAS/);
+      if (iTime < 0 || iSubj < 0) continue;
+      // weekday comes from the heading just before the table ("Pirmadienis" …)
+      let dayName = "", n = t.table;
+      for (let i = 0; i < 6 && n && !dayName; i++) {
+        let p = n.previousElementSibling;
+        while (p && !dayName) { const tx = norm(p.textContent); if (WEEKDAYS.includes(tx)) dayName = tx; p = p.previousElementSibling; }
+        n = n.parentElement;
+      }
+      const dow = WEEKDAYS.indexOf(dayName);
+      if (dow < 0) continue;
+      t.rowEls.forEach((tr, idx) => {
+        const r = t.rows[idx];
+        const tm = (r[iTime] || "").match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+        if (!tm) return;
+        const roomCell = tr.children[iRoom];
+        // the room cell is "S4(SRA-II) A08" + a hidden hint with the full address
+        const firstText = roomCell && [...roomCell.querySelectorAll("*"), roomCell].flatMap((n) => [...n.childNodes]).find((x) => x.nodeType === 3 && norm(x.textContent));
+        lectures.push({
+          dow, dayName, start: tm[1].padStart(5, "0"), end: tm[2].padStart(5, "0"),
+          week: iWeek >= 0 ? parseNum(r[iWeek]) : null, // 1, 2 or every week
+          subj: r[iSubj].replace(/\s*\([A-ZĄČĘĖĮŠŲŪŽ]{3,}\d{3,}\)\s*$/, ""),
+          type: iType >= 0 ? r[iType] : "",
+          room: firstText ? norm(firstText.textContent) : (roomCell ? norm(roomCell.textContent) : ""),
+          roomLong: roomCell?.querySelector(".details") ? norm(roomCell.querySelector(".details").textContent).replace(/^Auditorija [^:]+:\s*/, "") : "",
+          lecturer: iLect >= 0 ? r[iLect] : "",
+          subgroup: iSub >= 0 && r[iSub] && r[iSub] !== "0" ? r[iSub] : "",
+          key: hashId(dayName + r.join("|"))
+        });
+      });
+    }
+    return { semStart: range[1], semEnd: range[2], title, lectures };
+  }
+
   async function exportTimetableIcs() {
     const btnNote = (msg) => { lastError = msg; render(); };
     try {
-      readWeekAnchor();
-      const doc = await getHtml("/timetable/site/my-timetable");
-      const range = norm(doc.querySelector("h3.table-header")?.textContent || doc.body.textContent).match(/(\d{4}\.\d{2}\.\d{2})\s*-\s*(\d{4}\.\d{2}\.\d{2})/);
-      if (!range) return btnNote("Nepavyko rasti semestro datų tvarkaraštyje.");
-      const semStart = parseYmd(range[1]), semEnd = parseYmd(range[2]);
-      const title = norm(doc.body.textContent).match(/\d{4}-\d{4} m\.m\. \S+ semestro/)?.[0] || "Paskaitos";
+      const tt = await fetchTimetable();
+      const semStart = parseYmd(tt.semStart), semEnd = parseYmd(tt.semEnd);
       const events = [];
-      for (const t of readTables(doc)) {
-        const iTime = col(t.headers, /^LAIKAS/), iWeek = col(t.headers, /^SAVAITĖ/), iSub = col(t.headers, /^POGRUPIS/),
-          iSubj = col(t.headers, /^DALYKAS/), iRoom = col(t.headers, /^AUDITORIJA/), iLect = col(t.headers, /^DĖSTYTOJAS/), iType = col(t.headers, /^TIPAS/);
-        if (iTime < 0 || iSubj < 0) continue;
-        // weekday comes from the heading just before the table ("Pirmadienis" …)
-        let dayName = "", n = t.table;
-        for (let i = 0; i < 6 && n && !dayName; i++) {
-          let p = n.previousElementSibling;
-          while (p && !dayName) { const tx = norm(p.textContent); if (WEEKDAYS.includes(tx)) dayName = tx; p = p.previousElementSibling; }
-          n = n.parentElement;
-        }
-        const dow = WEEKDAYS.indexOf(dayName);
-        if (dow < 0) continue;
-        t.rowEls.forEach((tr, idx) => {
-          const r = t.rows[idx];
-          const tm = (r[iTime] || "").match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
-          if (!tm) return;
-          const wk = iWeek >= 0 ? parseNum(r[iWeek]) : null; // 1, 2 or every week
-          // first matching date on/after the semester start
-          const first = new Date(semStart);
-          first.setDate(first.getDate() + ((dow - ((first.getDay() + 6) % 7) + 7) % 7));
-          if (wk && data.weekAnchor && weekOf(first) !== wk) first.setDate(first.getDate() + 7);
-          if (first > semEnd) return;
-          const roomCell = tr.children[iRoom];
-          // the room cell is "S4(SRA-II) A08" + a hidden hint with the full address
-          const firstText = roomCell && [...roomCell.querySelectorAll("*"), roomCell].flatMap((n) => [...n.childNodes]).find((x) => x.nodeType === 3 && norm(x.textContent));
-          const roomShort = firstText ? norm(firstText.textContent) : (roomCell ? norm(roomCell.textContent) : "");
-          const roomLong = roomCell?.querySelector(".details") ? norm(roomCell.querySelector(".details").textContent).replace(/^Auditorija [^:]+:\s*/, "") : "";
-          const subj = r[iSubj].replace(/\s*\([A-ZĄČĘĖĮŠŲŪŽ]{3,}\d{3,}\)\s*$/, "");
-          const type = iType >= 0 ? r[iType] : "";
-          const subgroup = iSub >= 0 && r[iSub] && r[iSub] !== "0" ? `${r[iSub]} pogrupis` : "";
-          const hm = (x) => x.padStart(5, "0");
-          events.push([
-            `UID:vtp-${hashId(dayName + r.join("|"))}@mano.vilniustech`,
-            `DTSTAMP:${icsStamp()}`,
-            `DTSTART;TZID=Europe/Vilnius:${icsLocal(first, hm(tm[1]))}`,
-            `DTEND;TZID=Europe/Vilnius:${icsLocal(first, hm(tm[2]))}`,
-            `RRULE:FREQ=WEEKLY;INTERVAL=${wk && data.weekAnchor ? 2 : 1};UNTIL=${icsDate(semEnd)}T215959Z`,
-            `SUMMARY:${icsText(`${subj}${type ? " · " + type : ""}`)}`,
-            `LOCATION:${icsText(roomLong ? `${roomShort} (${roomLong})` : roomShort)}`,
-            `DESCRIPTION:${icsText([iLect >= 0 ? r[iLect] : "", wk ? `${wk} savaitė` : "", subgroup].filter(Boolean).join("\n"))}`
-          ]);
-        });
+      for (const l of tt.lectures) {
+        // first matching date on/after the semester start
+        const first = new Date(semStart);
+        first.setDate(first.getDate() + ((l.dow - ((first.getDay() + 6) % 7) + 7) % 7));
+        if (l.week && data.weekAnchor && weekOf(first) !== l.week) first.setDate(first.getDate() + 7);
+        if (first > semEnd) continue;
+        events.push([
+          `UID:vtp-${l.key}@mano.vilniustech`,
+          `DTSTAMP:${icsStamp()}`,
+          `DTSTART;TZID=Europe/Vilnius:${icsLocal(first, l.start)}`,
+          `DTEND;TZID=Europe/Vilnius:${icsLocal(first, l.end)}`,
+          `RRULE:FREQ=WEEKLY;INTERVAL=${l.week && data.weekAnchor ? 2 : 1};UNTIL=${icsDate(semEnd)}T215959Z`,
+          `SUMMARY:${icsText(`${l.subj}${l.type ? " · " + l.type : ""}`)}`,
+          `LOCATION:${icsText(l.roomLong ? `${l.room} (${l.roomLong})` : l.room)}`,
+          `DESCRIPTION:${icsText([l.lecturer, l.week ? `${l.week} savaitė` : "", l.subgroup ? `${l.subgroup} pogrupis` : ""].filter(Boolean).join("\n"))}`
+        ]);
       }
       if (!events.length) return btnNote("Tvarkaraštyje paskaitų nerasta.");
-      download(`tvarkarastis-${ymd(semStart)}.ics`, buildIcs(`VILNIUS TECH ${title}`, events));
+      download(`tvarkarastis-${ymd(semStart)}.ics`, buildIcs(`VILNIUS TECH ${tt.title}`, events));
       lastError = ""; render();
     } catch (e) {
       btnNote("Nepavyko užkrauti tvarkaraščio iš svetainės.");
     }
   }
+
 
   // Exams and the student's own deadlines -> one-off events (exams without a time become all-day)
   function exportDeadlinesIcs() {
@@ -1932,12 +1946,287 @@
     if (want) { let n = 0; const iv = setInterval(() => { if (clickTab(want) || ++n > 40) clearInterval(iv); }, 250); }
   }
 
+  // =====================================================================
+  // ---------- home page (/site/index): "Mano skydelis" ----------
+  // =====================================================================
+  const HOME_WIDGETS = [["today", "Šiandienos paskaitos"], ["next", "Kita paskaita"], ["week", "Atsiskaitymai šią savaitę"], ["grades", "Nauji pažymiai"], ["exams", "Artėjantys egzaminai"], ["overdue", "Vėluojantys darbai"]];
+  let homeEl = null, homeLoading = false, homeWeekOpen = false, homeWeekShift = 0;
+  const isHome = () => /^\/(site\/index)?\/?$/.test(location.pathname);
+  // run something as if the current semester were chosen (the student may be looking at an old one)
+  function withCurrentSem(fn) {
+    const keep = data.selected;
+    if (data.defaultSem) data.selected = data.defaultSem;
+    try { return fn(); } finally { data.selected = keep; }
+  }
+  // every grade we know of for this semester, from the site and from Moodle
+  function gradeList() {
+    return withCurrentSem(() => {
+      const out = [];
+      for (const s of currentSemSubjects()) {
+        const code = s.code || subjectCode(s.name);
+        for (const a of s.assessments || []) {
+          if (a.manual) continue;
+          const list = a.parts && a.parts.length ? a.parts.map((p) => [p, `${a.name} · ${p.name}`]) : [[a, a.name]];
+          for (const [w] of list) {
+            if (w.actual === null || w.actual === undefined) continue;
+            const link = moodleLinkOf(code, a, w === a ? null : w);
+            out.push({ key: `s:${code}|${a.name}|${w === a ? "" : w.name}`, grade: w.actual, title: w.name, subject: s.name, date: w.date || a.date || "", src: "site", cmid: link?.work.cmid || null });
+          }
+        }
+        if (s.examActual !== null && s.examActual !== undefined) out.push({ key: `e:${code}`, grade: s.examActual, title: "Egzaminas", subject: s.name, date: "", src: "site" });
+      }
+      const siteCmids = new Set(out.map((x) => x.cmid).filter(Boolean));
+      for (const w of mo()?.works || []) {
+        const g = moodleGrade10(w);
+        if (g === null || siteCmids.has(w.cmid)) continue;
+        out.push({ key: `m:${w.cmid}`, grade: g, title: w.title, subject: moodleSubject(w), date: "", src: "moodle", url: `https://moodle.vilniustech.lt/mod/${w.module}/view.php?id=${w.cmid}` });
+      }
+      return out;
+    });
+  }
+  function newGrades() {
+    const list = gradeList();
+    const key = data.defaultSem && semKey(data.defaultSem);
+    // first time: whatever is there once the site's grades (and Moodle's) have loaded counts as seen
+    if (!data.seenGrades) {
+      if (homeLoading || !key || !data.semFetchedAt?.[key]) return [];
+      data.seenGrades = Object.fromEntries(list.filter((g) => g.src === "site").map((g) => [g.key, g.grade])); save();
+    }
+    if (!data.seenMoodleInit && moodle?.status === "ok" && moodle.works) {
+      for (const g of list) if (g.src === "moodle") data.seenGrades[g.key] = g.grade;
+      data.seenMoodleInit = true; save();
+    }
+    return list.filter((g) => data.seenGrades[g.key] !== g.grade && (g.src === "site" || data.seenMoodleInit));
+  }
+  function markGradesSeen() {
+    data.seenGrades = { ...(data.seenGrades || {}), ...Object.fromEntries(gradeList().map((g) => [g.key, g.grade])) };
+    save(); renderHome();
+  }
+
+  function lecturesOn(date) {
+    const tt = data.timetable;
+    if (!tt?.lectures) return [];
+    const ds = ymd(date);
+    if (ds < tt.semStart.replace(/\./g, "-") || ds > tt.semEnd.replace(/\./g, "-")) return [];
+    const dow = (date.getDay() + 6) % 7, wk = weekOf(date);
+    return tt.lectures.filter((l) => l.dow === dow && (!l.week || !wk || l.week === wk)).sort((a, b) => a.start.localeCompare(b.start));
+  }
+  const atTime = (date, hm) => { const [h, m] = hm.split(":").map(Number); const d = new Date(date); d.setHours(h, m, 0, 0); return d; };
+  const inMin = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min.` : `${Math.floor(m / 60)} val.${m % 60 ? ` ${m % 60} min.` : ""}`; };
+  const shortDow = (d) => ["Pr", "An", "Tr", "Kt", "Pn", "Št", "Sk"][(d.getDay() + 6) % 7];
+
+  function homeBox(id, title, body, tools = []) {
+    const collapsed = !!data.homeCollapsed?.[id];
+    return el("div", { class: "box box-default vtp-hbox" + (collapsed ? " collapsed-box" : ""), "data-w": id },
+      el("div", { class: "box-header with-border" },
+        el("h3", { class: "box-title" }, title),
+        el("div", { class: "box-tools pull-right" }, ...tools,
+          el("button", { class: "btn btn-default btn-xs", title: collapsed ? "Išskleisti" : "Suskleisti", onclick: () => { data.homeCollapsed = { ...(data.homeCollapsed || {}), [id]: !collapsed }; save(); renderHome(); } }, el("i", { class: `fa fa-${collapsed ? "plus" : "minus"}` })),
+          el("button", { class: "btn btn-default btn-xs", title: "Paslėpti šį langelį", onclick: () => { data.homeHidden = { ...(data.homeHidden || {}), [id]: true }; save(); renderHome(); } }, el("i", { class: "fa fa-times" })))),
+      collapsed ? null : el("div", { class: "box-body" }, body));
+  }
+
+  function homeToday() {
+    const now = new Date();
+    if (!data.timetable) return el("div", { class: "vtp-hempty" }, homeLoading ? "Kraunamas tvarkaraštis…" : "Tvarkaraščio nepavyko užkrauti.");
+    const today = lecturesOn(now);
+    let next = null;
+    const rows = today.map((l) => {
+      const st = atTime(now, l.start), en = atTime(now, l.end);
+      const state = now >= en ? "past" : now >= st ? "now" : "future";
+      if (state === "future" && !next) next = l;
+      return el("div", { class: `vtp-lec vtp-lec-${state}` },
+        el("div", { class: "vtp-lec-time" }, `${l.start}–${l.end}`),
+        el("div", { class: "vtp-lec-main" }, el("div", { class: "vtp-lec-subj" }, l.subj), el("div", { class: "vtp-lec-meta" }, [l.type, l.lecturer].filter(Boolean).join(" · "))),
+        el("div", { class: "vtp-lec-room", title: l.roomLong || null }, l.room),
+        el("div", { class: "vtp-lec-state" }, state === "now" ? `vyksta, liko ${inMin(en - now)}` : state === "future" && next === l ? `po ${inMin(st - now)}` : ""));
+    });
+    const wk = weekOf(now);
+    return el("div", {},
+      el("div", { class: "vtp-hsub" }, `${WEEKDAYS[(now.getDay() + 6) % 7]}, ${ymd(now)}${wk ? ` · ${wk} savaitė` : ""}`),
+      today.length ? el("div", { class: "vtp-lecs" }, ...rows) : el("div", { class: "vtp-hempty" }, "Šiandien paskaitų nėra."),
+      el("div", { class: "vtp-hlinks" },
+        el("button", { class: "vtp-hlink", type: "button", onclick: () => { homeWeekOpen = !homeWeekOpen; renderHome(); } }, homeWeekOpen ? "Slėpti savaitės tvarkaraštį" : "Visos savaitės tvarkaraštis")),
+      homeWeekOpen ? homeWeekTable() : null);
+  }
+  function homeWeekTable() {
+    const now = new Date();
+    const monday = startOfDay(now); monday.setDate(monday.getDate() - ((now.getDay() + 6) % 7) + homeWeekShift * 7);
+    const days = [...Array(5)].map((_, i) => { const d = new Date(monday); d.setDate(d.getDate() + i); return d; });
+    const wk = weekOf(monday);
+    return el("div", { class: "vtp-week" },
+      el("div", { class: "vtp-week-nav" },
+        el("button", { class: "btn btn-default btn-xs", onclick: () => { homeWeekShift--; renderHome(); } }, el("i", { class: "fa fa-angle-left" })),
+        el("span", {}, `${homeWeekShift === 0 ? "Ši savaitė" : homeWeekShift === 1 ? "Kita savaitė" : homeWeekShift === -1 ? "Praėjusi savaitė" : `${ymd(days[0])} – ${ymd(days[4])}`}${wk ? ` (${wk} savaitė)` : ""}`),
+        el("button", { class: "btn btn-default btn-xs", onclick: () => { homeWeekShift++; renderHome(); } }, el("i", { class: "fa fa-angle-right" }))),
+      el("div", { class: "vtp-week-grid" }, ...days.map((d) => el("div", { class: "vtp-week-day" + (ymd(d) === ymd(now) ? " vtp-week-today" : "") },
+        el("div", { class: "vtp-week-head" }, `${shortDow(d)} ${pad(d.getMonth() + 1)}-${pad(d.getDate())}`),
+        ...(lecturesOn(d).length ? lecturesOn(d).map((l) => el("div", { class: "vtp-week-lec", title: [l.type, l.lecturer, l.roomLong].filter(Boolean).join("\n") },
+          el("div", { class: "vtp-week-time" }, `${l.start}–${l.end}`), el("div", { class: "vtp-week-subj" }, l.subj), el("div", { class: "vtp-week-room" }, `${l.room}${l.type ? ` · ${l.type}` : ""}`))) : [el("div", { class: "vtp-week-none" }, "–")])))));
+  }
+
+  function homeWeek() {
+    const now = new Date();
+    const items = withCurrentSem(() => timelineItems());
+    const dow = (now.getDay() + 6) % 7;
+    const inWeek = items.filter((x) => { if (!x.date) return false; const n = daysBetween(now, parseYmd(x.date)); return n >= -dow && n <= 6 - dow && x.kind !== "graded"; })
+      .sort((a, b) => (a.date + (a.time || "99")).localeCompare(b.date + (b.time || "99")));
+    const overdue = items.filter((x) => itemState(x) === "missing" && daysBetween(now, parseYmd(x.date)) < -dow);
+    const row = (x) => {
+      const st = itemState(x), d = parseYmd(x.date);
+      return el("div", { class: `vtp-hdl vtp-hdl-${st || "none"}` },
+        el("div", { class: "vtp-hdl-day" + (ymd(d) === ymd(now) ? " vtp-hdl-today" : "") }, `${shortDow(d)} ${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, x.time ? el("small", {}, ` ${x.time.split("–").pop()}`) : null),
+        el("div", { class: "vtp-hdl-main" }, el("div", { class: "vtp-hdl-title" }, x.linked || String(x.title).split(/\s+\/\s+/)[0]), el("div", { class: "vtp-hdl-sub" }, plainSubject(x.subject))),
+        el("div", { class: "vtp-hdl-state" }, x.kind === "moodle" ? moodleState(x.src) : x.kind === "exam" ? el("span", { class: "vtp-pill" }, "egzaminas") : x.kind === "custom" ? (x.done ? "atlikta" : "") : ""));
+    };
+    return el("div", {},
+      inWeek.length ? el("div", { class: "vtp-hdls" }, ...inWeek.map(row)) : el("div", { class: "vtp-hempty" }, "Šią savaitę atsiskaitymų nėra."),
+      overdue.length ? el("div", { class: "vtp-hwarn" }, `Dar ${overdue.length} vėluojančių darbų iš ankstesnių savaičių. `,
+        el("a", { href: "/results/site#vtp-atsiskaitymai", onclick: () => { data.tlFilter = { status: "missing" }; save(); } }, "Rodyti")) : null,
+      el("div", { class: "vtp-hlinks" }, el("a", { class: "vtp-hlink", href: "/results/site#vtp-atsiskaitymai" }, "Visi atsiskaitymai")));
+  }
+
+  function homeGrades() {
+    const fresh = newGrades();
+    const all = gradeList();
+    if (!fresh.length) {
+      const last = all.filter((g) => parseYmd(g.date)).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+      return el("div", {}, el("div", { class: "vtp-hempty" }, homeLoading ? "Tikrinami pažymiai…" : "Naujų pažymių nėra."),
+        last ? el("div", { class: "vtp-hsub" }, `Paskutinis: ${last.title}, ${plainSubject(last.subject)}: `, el("strong", {}, fmt(last.grade, Number.isInteger(last.grade) ? 0 : 1)), ` (${ymd(parseYmd(last.date))})`) : null);
+    }
+    return el("div", {},
+      el("div", { class: "vtp-hgrades" }, ...fresh.map((g) => el("div", { class: "vtp-hgrade" },
+        el("div", { class: "vtp-big-grade " + (g.src === "moodle" ? "vtp-grade-moodle" : "vtp-grade-site") + (isBad(g.grade) ? " vtp-bad" : "") }, fmt(g.grade, Number.isInteger(g.grade) ? 0 : 1)),
+        el("div", { class: "vtp-hdl-main" },
+          el("div", { class: "vtp-hdl-title" }, g.url ? el("a", { href: g.url, target: "_blank", rel: "noopener" }, g.title) : g.title),
+          el("div", { class: "vtp-hdl-sub" }, plainSubject(g.subject), g.src === "moodle" ? " · tik Moodle" : "", parseYmd(g.date) ? ` · ${ymd(parseYmd(g.date))}` : ""))))),
+      el("div", { class: "vtp-hlinks" },
+        el("button", { class: "vtp-hlink", type: "button", onclick: markGradesSeen }, "Pažymėti kaip matytus"),
+        el("a", { class: "vtp-hlink", href: "/results/site#vtp" }, "Skaičiuoklė")));
+  }
+
+  // the next lecture that has not started yet (today or in the next two weeks)
+  function homeNext() {
+    if (!data.timetable) return el("div", { class: "vtp-hempty" }, homeLoading ? "Kraunamas tvarkaraštis…" : "Tvarkaraščio nepavyko užkrauti.");
+    const now = new Date();
+    let found = null, current = null;
+    for (let i = 0; i <= 14 && !found; i++) {
+      const d = startOfDay(now); d.setDate(d.getDate() + i);
+      for (const l of lecturesOn(d)) {
+        const st = atTime(d, l.start), en = atTime(d, l.end);
+        if (st <= now && now < en) current = { l, en };
+        if (st > now) { found = { l, d, st }; break; }
+      }
+    }
+    if (!found) return el("div", { class: "vtp-hempty" }, "Artimiausiu metu paskaitų nėra.");
+    const { l, d, st } = found;
+    const ms = st - now, n = daysBetween(now, d);
+    const when = n === 0 ? `šiandien ${l.start}` : n === 1 ? `rytoj ${l.start}` : `${whenLabel(ymd(d)).head.toLocaleLowerCase("lt-LT")} ${l.start}`;
+    return el("div", { class: "vtp-hnextbox" },
+      el("div", { class: "vtp-hnext-in" }, ms < 24 * 3600 * 1000 ? `po ${inMin(ms)}` : `po ${n} d.`),
+      el("div", { class: "vtp-hnext-subj" }, l.subj),
+      el("div", { class: "vtp-hnext-meta" }, `${when}–${l.end}`, l.type ? ` · ${l.type}` : ""),
+      el("div", { class: "vtp-hnext-room" }, el("i", { class: "fa fa-map-marker" }), ` ${l.room}`, l.roomLong ? el("small", {}, ` ${l.roomLong}`) : null),
+      l.lecturer ? el("div", { class: "vtp-hnext-meta" }, l.lecturer) : null,
+      current ? el("div", { class: "vtp-hsub vtp-hnow" }, `Dabar vyksta: ${current.l.subj} (${current.l.room}), liko ${inMin(current.en - now)}`) : null);
+  }
+
+  function homeExams() {
+    const now = new Date();
+    const exams = withCurrentSem(() => timelineItems()).filter((x) => (x.kind === "exam" || (x.kind === "moodle" && x.module === "quiz" && /egzamin/i.test(x.title))) && x.date && daysBetween(now, parseYmd(x.date)) >= 0)
+      .sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+    if (!exams.length) return el("div", { class: "vtp-hempty" }, homeLoading ? "Kraunama…" : "Artėjančių egzaminų nėra.");
+    return el("div", { class: "vtp-hexams" }, ...exams.map((x) => {
+      const d = parseYmd(x.date), n = daysBetween(now, d);
+      const start = (x.time || "").split("–")[0];
+      const left = start && n <= 1 ? atTime(d, start) - now : null;
+      return el("div", { class: "vtp-hexam" },
+        el("div", { class: "vtp-hexam-in" + (n <= 3 ? " vtp-hexam-soon" : "") }, left !== null && left > 0 && left < 24 * 3600 * 1000 ? `po ${inMin(left)}` : n === 0 ? "šiandien" : n === 1 ? "rytoj" : `po ${n} d.`),
+        el("div", { class: "vtp-hdl-main" }, el("div", { class: "vtp-hdl-title" }, plainSubject(x.subject)),
+          el("div", { class: "vtp-hdl-sub" }, `${whenLabel(x.date).head}${start ? `, ${start}` : ""}${x.info ? ` · ${x.info}` : ""}`)));
+    }));
+  }
+
+  function homeOverdue() {
+    const items = withCurrentSem(() => timelineItems()).filter((x) => itemState(x) === "missing").sort((a, b) => a.date.localeCompare(b.date));
+    if (!items.length) return el("div", { class: "vtp-hempty vtp-hok" }, el("i", { class: "fa fa-check" }), " Vėluojančių darbų nėra.");
+    return el("div", {},
+      el("div", { class: "vtp-hdls" }, ...items.map((x) => el("div", { class: "vtp-hdl vtp-hdl-missing" },
+        el("div", { class: "vtp-hdl-main" },
+          el("div", { class: "vtp-hdl-title" }, x.url ? el("a", { href: x.url, target: "_blank", rel: "noopener" }, x.linked || String(x.title).split(/\s+\/\s+/)[0]) : (x.linked || x.title)),
+          el("div", { class: "vtp-hdl-sub" }, plainSubject(x.subject))),
+        el("div", { class: "vtp-hdl-state" }, x.kind === "moodle" ? moodleState(x.src) : el("span", { class: "vtp-pill vtp-pill-bad" }, "nepadaryta"))))),
+      el("div", { class: "vtp-hlinks" }, el("a", { class: "vtp-hlink", href: "/results/site#vtp-atsiskaitymai", onclick: () => { data.tlFilter = { status: "missing" }; save(); } }, "Atidaryti Atsiskaitymuose")));
+  }
+
+  // the site's announcements, news and events: hidden until the student asks for them
+  function siteBlocks() {
+    const col = document.querySelector("section.content .row > .col-md-9");
+    const side = document.querySelector("section.content .row > .col-md-3");
+    const own = col ? [...col.children].filter((n) => n !== homeEl && !n.matches(".students-timetable-box, .browser-notification, .browser-notification-explorer, .notification-student-gone")) : [];
+    return { col, side, own };
+  }
+  function applySiteBlocks() {
+    const { col, side, own } = siteBlocks();
+    const show = !!data.homeShowSite;
+    own.forEach((n) => (n.style.display = show ? "" : "none"));
+    if (side) side.style.display = show ? "" : "none";
+    if (col) col.style.width = show ? "" : "100%";
+  }
+
+  function renderHome() {
+    if (!homeEl) return;
+    const shown = HOME_WIDGETS.filter(([id]) => !data.homeHidden?.[id]);
+    const body = { today: homeToday, next: homeNext, week: homeWeek, grades: homeGrades, exams: homeExams, overdue: homeOverdue };
+    const fresh = data.seenGrades ? newGrades().length : 0;
+    homeEl.replaceChildren(
+      el("div", { class: "vtp-home-grid" }, ...shown.map(([id, title]) => homeBox(id, id === "grades" && fresh ? `${title} (${fresh})` : title, body[id]()))),
+      el("div", { class: "vtp-home-hidden" },
+        HOME_WIDGETS.length - shown.length ? [`Paslėpta langelių: ${HOME_WIDGETS.length - shown.length}. `,
+          el("button", { class: "vtp-hlink", type: "button", onclick: () => { data.homeHidden = {}; save(); renderHome(); } }, "Rodyti visus"), " · "] : [],
+        el("button", { class: "vtp-hlink", type: "button", onclick: () => { data.homeShowSite = !data.homeShowSite; save(); renderHome(); } },
+          data.homeShowSite ? "Slėpti svetainės skelbimus ir renginius" : "Rodyti svetainės skelbimus ir renginius")));
+    applySiteBlocks();
+    // the site's own timetable box shows the same as "Šiandienos paskaitos"
+    const siteTt = document.querySelector(".students-timetable-box");
+    if (siteTt) siteTt.style.display = data.homeHidden?.today ? "" : "none";
+  }
+
+  async function setupHome() {
+    if (!isHome()) return;
+    const col = document.querySelector("section.content .row > .col-md-9") || document.querySelector("section.content");
+    if (!col) return;
+    homeEl = el("div", { id: "vtp-home" });
+    col.prepend(homeEl);
+    renderHome();
+    homeLoading = true;
+    try {
+      // lectures: once a day
+      if (!data.timetable || Date.now() - (data.timetable.at || 0) > 24 * 3600 * 1000) {
+        try { data.timetable = { ...(await fetchTimetable()), at: Date.now() }; save(); } catch (e) { /* keep the old copy */ }
+        renderHome();
+      }
+      // grades and deadlines of the current semester: when older than 30 min
+      const key = data.defaultSem && semKey(data.defaultSem);
+      const at = key && data.semFetchedAt?.[key];
+      if (!at || Date.now() - at > 30 * 60 * 1000 || !data.semLists?.[key]) {
+        const keep = data.selected;
+        if (data.defaultSem) data.selected = data.defaultSem;
+        try { await refreshAll(); await loadDeadlines(); } finally { data.selected = keep; save(); }
+      }
+      syncMoodle(false);
+    } finally { homeLoading = false; renderHome(); }
+    chrome.storage.onChanged?.addListener((ch, area) => { if (area === "local" && ch[MOODLE_KEY]) renderHome(); });
+    setInterval(renderHome, 60 * 1000); // "po 25 min." keeps counting
+  }
+
   // ---------- boot ----------
   async function boot() {
     await load();
     await loadMoodleCache();
     readWeekAnchor();
     setupPins();
+    setupHome();
     // the timetable page loads its "Mano šio semestro" part later
     if (location.pathname.startsWith("/timetable")) {
       const mo2 = new MutationObserver(() => injectTimetableButton());
