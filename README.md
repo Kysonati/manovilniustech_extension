@@ -5,7 +5,7 @@ Naršyklės plėtinys (Chrome, Dia, Edge, Brave ir kitos Chromium naršyklės) s
 Plėtinys prie „Studijų rezultatų“ prideda du skirtukus:
 
 - **Skaičiuoklė.** Įrašai spėjamus pažymius ir matai kaupiamąjį balą, galutinį pažymį ir semestro svertinį vidurkį. Galima pasirinkti ir senus semestrus.
-- **Atsiskaitymai.** Laiko juosta su egzaminais, įvertintais darbais, Moodle užduotimis (terminai, pateikta ar ne, pažymiai ir dėstytojų komentarai) ir tavo įrašais. Ją galima eksportuoti į kalendorių (.ics), o paskaitų tvarkaraštį taip pat.
+- **Atsiskaitymai.** Laiko juosta (su filtrais pagal dalyką, būseną, tipą, šaltinį, laikotarpį, pažymį ir paieška) su egzaminais, įvertintais darbais, Moodle užduotimis (terminai, pateikta ar ne, pažymiai ir dėstytojų komentarai) ir tavo įrašais. Ją galima eksportuoti į kalendorių (.ics), o paskaitų tvarkaraštį taip pat.
 
 Moodle duomenys atnaujinami fone kas valandą. Jei prisijungimas prie Moodle baigėsi, plėtinys parodo pranešimą.
 

@@ -1175,10 +1175,108 @@
     return { head, rel, n };
   }
 
+  // ---------- filters (kept in data.tlFilter) ----------
+  const FILTER_DEFAULT = { subject: "", status: "", type: "", source: "", range: "", grade: "", q: "" };
+  const flt = () => ({ ...FILTER_DEFAULT, ...(data.tlFilter || {}) });
+  const filterActive = () => Object.entries(flt()).some(([k, v]) => v && FILTER_DEFAULT[k] !== v);
+  function typeOf(it) {
+    if (it.kind === "exam") return "egz";
+    if (it.kind === "moodle" && it.module === "quiz") return /egzamin/i.test(it.title) ? "egz" : "test";
+    const k = workKind(it.linked || it.title) || workKind(it.title);
+    return k === "koliokviumas" || k === "kontrolinis" ? "test" : k || "other";
+  }
+  // submitted / done, from whatever the card knows
+  function doneOf(it) {
+    const st = itemState(it);
+    if (st === "ok" || st === "late") return true;
+    if (it.kind === "graded" || it.kind === "exam") return it.grade !== null && it.grade !== undefined;
+    return false;
+  }
+  const isTask = (it) => it.kind === "custom" || it.kind === "pending" || (it.kind === "moodle" && it.module === "assign" && it.action);
+  function passesFilter(it) {
+    const f = flt();
+    if (f.subject && plainSubject(it.subject) !== f.subject) return false;
+    if (f.status) {
+      const st = itemState(it);
+      if (f.status === "todo" && !(isTask(it) && !doneOf(it))) return false;
+      if (f.status === "missing" && st !== "missing") return false;
+      if (f.status === "done" && !doneOf(it)) return false;
+      if (f.status === "late" && st !== "late") return false;
+    }
+    if (f.type && typeOf(it) !== f.type) return false;
+    if (f.source) {
+      const src = it.kind === "moodle" ? "moodle" : it.kind === "custom" ? "mine" : "site";
+      if (f.source !== src) return false;
+    }
+    if (f.range) {
+      if (!it.date) return false;
+      const n = daysBetween(new Date(), parseYmd(it.date));
+      const dow = (new Date().getDay() + 6) % 7; // 0 = Monday
+      if (f.range === "week" && (n < -dow || n > 6 - dow)) return false;
+      if (f.range === "2w" && (n < 0 || n > 14)) return false;
+      if (f.range === "future" && n < 0) return false;
+      if (f.range === "past" && n >= 0) return false;
+    }
+    if (f.grade) {
+      const has = it.grade !== null && it.grade !== undefined;
+      if (f.grade === "with" && !has) return false;
+      if (f.grade === "without" && has) return false;
+      if (f.grade === "failed" && !(has && isBad(it.grade))) return false;
+    }
+    if (f.q) {
+      const norm_ = (t) => upper(t).replace(/\s+/g, " ").trim();
+      const hay = norm_([it.title, it.linked, plainSubject(it.subject), getNote(it)].filter(Boolean).join(" | "));
+      if (!hay.includes(norm_(f.q))) return false;
+    }
+    return true;
+  }
+  const QUICK = [
+    ["Visi", {}],
+    ["Nepateikti", { status: "todo" }],
+    ["Ši savaitė", { range: "week" }],
+    ["Egzaminai", { type: "egz" }]
+  ];
+  function setFilter(patch) { data.tlFilter = { ...flt(), ...patch }; save(); render(); }
+  let searchTimer = null;
+  function filterBar(everything, shown) {
+    const f = flt();
+    const same = (preset) => Object.keys(FILTER_DEFAULT).every((k) => (preset[k] || "") === (f[k] || ""));
+    const subjects = [...new Set(everything.map((it) => plainSubject(it.subject)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "lt"));
+    const sel = (key, allLabel, opts) => el("div", { class: "vtp-flt-sel" + (f[key] ? " vtp-flt-on" : "") },
+      nativeSelect([{ value: "", label: allLabel }, ...opts.map(([value, label]) => ({ value, label }))], f[key], (v) => setFilter({ [key]: v })));
+    const search = el("input", { class: "vtp-flt-search", type: "search", placeholder: "Ieškoti pagal pavadinimą", value: f.q,
+      oninput: (e) => {
+        const v = e.target.value;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          data.tlFilter = { ...flt(), q: v }; save(); render();
+          const n = pane.querySelector(".vtp-flt-search");
+          if (n) { n.focus(); n.setSelectionRange(v.length, v.length); }
+        }, 250);
+      } });
+    return el("div", { class: "vtp-filters" },
+      el("div", { class: "vtp-flt-row" },
+        el("div", { class: "vtp-quick" }, ...QUICK.map(([label, preset]) => el("button", {
+          class: "vtp-quick-btn" + (same(preset) ? " vtp-quick-on" : ""), type: "button",
+          onclick: () => { data.tlFilter = { ...FILTER_DEFAULT, q: f.q, ...preset }; save(); render(); }
+        }, label))),
+        search),
+      el("div", { class: "vtp-flt-row vtp-flt-selects" },
+        sel("subject", "Visi dalykai", subjects.map((x) => [x, x])),
+        sel("status", "Visos būsenos", [["todo", "Nepateikti"], ["missing", "Vėluojantys"], ["done", "Pateikti"], ["late", "Pateikti pavėluotai"]]),
+        sel("type", "Visi tipai", [["lab", "Laboratoriniai"], ["nd", "Namų darbai"], ["test", "Testai ir kontroliniai"], ["egz", "Egzaminai"], ["kursinis", "Kursiniai"], ["other", "Kiti"]]),
+        sel("source", "Visi šaltiniai", [["moodle", "Moodle"], ["site", "mano.vilniustech"], ["mine", "Mano įrašai"]]),
+        sel("range", "Visas laikas", [["week", "Ši savaitė"], ["2w", "Kitos 2 savaitės"], ["future", "Tik ateitis"], ["past", "Tik praeitis"]]),
+        sel("grade", "Bet koks pažymys", [["with", "Su pažymiu"], ["without", "Be pažymio"], ["failed", "Neišlaikyti (< 5)"]])),
+      filterActive() ? el("div", { class: "vtp-flt-info" }, `Rodoma ${shown} iš ${everything.length}. `,
+        el("button", { class: "vtp-flt-clear", type: "button", onclick: () => { data.tlFilter = { ...FILTER_DEFAULT }; save(); render(); } }, "Išvalyti filtrus")) : null);
+  }
+
   function renderDeadlines() {
     closeDropdown();
     const cur = isCurrentSel();
-    const all = timelineItems();
+    const everything = timelineItems();
+    const all = everything.filter(passesFilter);
     // works without a deadline get their own list above the timeline
     const undatedOf = (x) => !x.date;
     const undated = all.filter(undatedOf).sort((a, b) => (itemState(a) === "ok") - (itemState(b) === "ok") || plainSubject(a.subject).localeCompare(plainSubject(b.subject), "lt"));
@@ -1216,7 +1314,7 @@
       lastError ? el("div", { class: "vtp-warn" }, lastError) : null,
       cur ? moodleStatus() : null,
       el("h4", { class: "vtp-section" }, "Laiko juosta", dlLoading || (cur && moodleLoading) ? el("i", { class: "fa fa-refresh fa-spin vtp-card-spin" }) : null),
-      items.length ? el("div", { class: "vtp-timeline" }, ...line) : el("div", { class: "vtp-empty" }, dlLoading ? "" : "Atsiskaitymų nėra."),
+      items.length ? el("div", { class: "vtp-timeline" }, ...line) : el("div", { class: "vtp-empty" }, dlLoading ? "" : filterActive() ? "Pagal pasirinktus filtrus nieko nerasta." : "Atsiskaitymų nėra."),
       undated.length ? el("h4", { class: "vtp-section vtp-section-undated" }, "Be termino", el("span", { class: "vtp-section-count" }, String(undated.length))) : null,
       undated.length ? el("div", { class: "vtp-undated" }, ...undated.map(renderItem)) : null,
       el("div", { class: "vtp-help" }, cur
@@ -1241,6 +1339,7 @@
         cur ? el("button", { class: "vtp-btn vtp-btn-ghost", onclick: () => exportTimetableIcs() }, "Paskaitų tvarkaraštis → kalendorius") : null,
         el("button", { class: "vtp-btn vtp-btn-ghost", onclick: () => exportDeadlinesIcs() }, "Atsiskaitymai → kalendorius")
       ),
+      filterBar(everything, all.length),
       body
     );
     const tl = pane.querySelector(".vtp-timeline");
