@@ -1195,6 +1195,8 @@
   // ---------- filters (kept in data.tlFilter) ----------
   const FILTER_DEFAULT = { subject: "", status: "", type: "", source: "", range: "", grade: "", q: "" };
   const flt = () => ({ ...FILTER_DEFAULT, ...(data.tlFilter || {}) });
+  let showFilters = false; // the filter panel opens with the "Filtras" button
+  const activeFilterCount = () => Object.entries(flt()).filter(([k, v]) => v && FILTER_DEFAULT[k] !== v).length;
   const filterActive = () => Object.entries(flt()).some(([k, v]) => v && FILTER_DEFAULT[k] !== v);
   function typeOf(it) {
     if (it.kind === "exam") return "egz";
@@ -1330,6 +1332,8 @@
       showAddForm ? renderAddForm() : null,
       lastError ? el("div", { class: "vtp-warn" }, lastError) : null,
       cur ? moodleStatus() : null,
+      !showFilters && filterActive() ? el("div", { class: "vtp-flt-info vtp-flt-info-closed" }, `Įjungti filtrai: rodoma ${all.length} iš ${everything.length}. `,
+        el("button", { class: "vtp-flt-clear", type: "button", onclick: () => { data.tlFilter = { ...FILTER_DEFAULT }; save(); render(); } }, "Išvalyti filtrus")) : null,
       el("h4", { class: "vtp-section" }, "Laiko juosta", dlLoading || (cur && moodleLoading) ? el("i", { class: "fa fa-refresh fa-spin vtp-card-spin" }) : null),
       items.length ? el("div", { class: "vtp-timeline" }, ...line) : el("div", { class: "vtp-empty" }, dlLoading ? "" : filterActive() ? "Pagal pasirinktus filtrus nieko nerasta." : "Atsiskaitymų nėra."),
       undated.length ? el("h4", { class: "vtp-section vtp-section-undated" }, "Be termino", el("span", { class: "vtp-section-count" }, String(undated.length))) : null,
@@ -1356,10 +1360,14 @@
       el("div", { class: "vtp-toolbar vtp-toolbar-actions" },
         el("button", { class: "vtp-btn", onclick: () => { showAddForm = !showAddForm; render(); } }, "+ Pridėti atsiskaitymą"),
         // the lecture timetable exists only for the current semester
-        cur ? el("button", { class: "vtp-btn vtp-btn-ghost", onclick: () => exportTimetableIcs() }, "Paskaitų tvarkaraštis → kalendorius") : null,
-        el("button", { class: "vtp-btn vtp-btn-ghost", onclick: () => exportDeadlinesIcs() }, "Atsiskaitymai → kalendorius")
+        el("button", { class: "vtp-btn vtp-btn-ghost" + (showFilters || filterActive() ? " vtp-btn-on" : ""), onclick: () => { showFilters = !showFilters; render(); } },
+          el("i", { class: "fa fa-filter" }), " Filtras", activeFilterCount() ? el("span", { class: "vtp-btn-count" }, String(activeFilterCount())) : null),
+        cur ? el("button", { class: "vtp-btn vtp-btn-ghost", title: "Atsisiunčia .ics failą: atidaryk jį ir paskaitos atsiras Apple, Google ar kitame kalendoriuje", onclick: () => exportTimetableIcs() },
+          el("i", { class: "fa fa-calendar" }), " Įkelti paskaitas į savo kalendorių") : null,
+        el("button", { class: "vtp-btn vtp-btn-ghost", title: "Atsisiunčia .ics failą su būsimais atsiskaitymais ir terminais", onclick: () => exportDeadlinesIcs() },
+          el("i", { class: "fa fa-calendar" }), " Įkelti atsiskaitymus į savo kalendorių")
       ),
-      filterBar(everything, all.length),
+      ...(showFilters ? [filterBar(everything, all.length)] : []),
       body
     );
     const tl = pane.querySelector(".vtp-timeline");

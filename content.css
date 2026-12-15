@@ -303,3 +303,9 @@ textarea.vtp-minput { height: auto; resize: vertical; line-height: 1.4; }
 .vtp-hidden-info { margin-top: 14px; font-size: 12px; color: #5b6b78; }
 .vtp-item.vtp-item-hidden { border-style: dashed; background: #fafafa; }
 .vtp-item.vtp-item-hidden .vtp-item-title { color: #8a99a6; }
+
+/* "Filtras" toggle */
+.vtp-btn.vtp-btn-on { border-color: #5bb5d5; color: #1d7fb0; background: #f0f8fc; }
+.vtp-btn-count { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; line-height: 18px; font-size: 11px; text-align: center; color: #fff; background: #5bb5d5; border-radius: 2px; }
+.vtp-btn .fa { margin-right: 2px; }
+.vtp-flt-info-closed { margin: -6px 0 12px; }
