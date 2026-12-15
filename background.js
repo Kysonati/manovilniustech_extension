@@ -211,17 +211,22 @@ function buildItems(events, incompleteIds, myGroup) {
   // courses whose tags name the student's group: there, a task tagged only for other groups is not theirs
   const courseHasMine = new Set(items.filter((it) => groupMatches(it.group, myGroup) === true).map((it) => it.courseId));
   const out = [];
+  const others = []; // other groups' copies: not shown, but can still be linked by hand
   for (const list of groups.values()) {
     const mine = list.filter((it) => groupMatches(it.group, myGroup) === true);
-    if (mine.length) { out.push(mine.find((it) => it.done) || mine.slice().sort((a, b) => a.time - b.time)[0]); continue; }
+    if (mine.length) {
+      const pick = mine.find((it) => it.done) || mine.slice().sort((a, b) => a.time - b.time)[0];
+      out.push(pick); others.push(...list.filter((it) => it !== pick && groupMatches(it.group, myGroup) === false));
+      continue;
+    }
     const notOthers = list.filter((it) => groupMatches(it.group, myGroup) !== false);
-    if (!notOthers.length && courseHasMine.has(list[0].courseId)) continue;
+    if (!notOthers.length && courseHasMine.has(list[0].courseId)) { others.push(...list); continue; }
     const pool = notOthers.length ? notOthers : list;
     const pick = pool.find((it) => it.done) || pool.slice().sort((a, b) => a.time - b.time)[0];
     // group unknown: submitted in any copy counts as submitted
     out.push(list.some((it) => it.done) && !pick.done ? { ...pick, done: true } : pick);
   }
-  return out.sort((a, b) => a.time - b.time);
+  return { items: out.sort((a, b) => a.time - b.time), others };
 }
 
 let running = null;
@@ -258,7 +263,7 @@ async function syncMoodle({ notify = true } = {}) {
       } catch (e) { /* without it nothing is marked done */ }
       const byId = new Map(all.filter((e) => e && e.id).map((e) => [e.id, e]));
       const myGroup = ((await chrome.storage.local.get(GROUP_KEY))[GROUP_KEY] || {}).group || "";
-      const items = buildItems([...byId.values()], incomplete, myGroup);
+      const { items, others } = buildItems([...byId.values()], incomplete, myGroup);
 
       // grades and teacher comments: the "Įvertinimai" report of every course (one page each)
       let courses = [];
@@ -313,7 +318,7 @@ async function syncMoodle({ notify = true } = {}) {
       }
       items.sort((a, b) => a.time - b.time);
 
-      const next = { status: "ok", items, works, subs, fetchedAt: Date.now(), checkedAt: Date.now() };
+      const next = { status: "ok", items, others, works, subs, fetchedAt: Date.now(), checkedAt: Date.now() };
       await chrome.storage.local.set({ [KEY]: next });
       chrome.notifications.clear(NOTE_ID);
       return next;

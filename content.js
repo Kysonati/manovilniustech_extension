@@ -946,7 +946,7 @@
     const works = subjectWorks(code);
     if (manual) {
       // a task without a grade line in Moodle is linked through its calendar entry
-      const it = (mo().items || []).find((x) => x.cmid === manual);
+      const it = (mo().items || []).find((x) => x.cmid === manual) || (mo().others || []).find((x) => x.cmid === manual);
       const w = (mo().works || []).find((x) => x.cmid === manual) || (it && { cmid: it.cmid, module: it.module, title: it.title, grade: null, max: null, feedback: "", course: it.course, code: it.code });
       return w ? { work: w, manual: true } : null;
     }
@@ -964,7 +964,9 @@
     const best = cands.find((w) => w.grade !== null) || cands.find((w) => moodleItemOf(w)?.done) || cands.find((w) => moodleItemOf(w)) || cands[0];
     return { work: best, manual: false };
   }
-  const moodleItemOf = (w) => w && (mo()?.items || []).find((it) => it.cmid === w.cmid) || null;
+  // a task linked by hand may be another group's copy (kept aside by background.js)
+  const moodleItemOf = (w) => w && ((mo()?.items || []).find((it) => it.cmid === w.cmid) || (manualCmids().has(w.cmid) && (mo()?.others || []).find((it) => it.cmid === w.cmid))) || null;
+  const manualCmids = () => new Set(Object.values(data.moodleLinks || {}).filter((v) => typeof v === "number"));
   function moodleGrade10(w) {
     if (!w || w.grade === null || w.grade === undefined) return null;
     const max = w.max || 10;
@@ -1130,7 +1132,8 @@
         }
       }
     }
-    const md = mo();
+    const md0 = mo();
+    const md = md0 && { ...md0, items: [...(md0.items || []), ...(md0.others || []).filter((m) => manualCmids().has(m.cmid))] };
     if (md?.items) {
       const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
       for (const m0 of md.items) {
@@ -1531,12 +1534,14 @@
     }
     if ((it.kind === "graded" || it.kind === "pending") && md?.items?.length && it.portal) {
       const key = it.portal.key;
-      const tasks = md.items.filter((m) => (m.module === "assign" || m.module === "quiz") && m.cmid);
+      const tasks = [...md.items, ...(md.others || [])].filter((m) => (m.module === "assign" || m.module === "quiz") && m.cmid);
+      const curCmid = moodleLinkOf(it.portal.code, ...(() => { const w = allPortalWorks().find((x) => x.key === key); return w ? [w.a, w.p] : [{ name: "" }, null]; })())?.work.cmid;
       const courses = [...new Set(tasks.map((m) => moodleSubject(m)))].sort((a, b) => (a === it.subject ? -1 : b === it.subject ? 1 : a.localeCompare(b, "lt")));
       const sel = el("select", { class: "vtp-minput" },
-        opt("", "Nesieti", true),
+        opt("", "Nesieti", !curCmid),
         ...courses.map((c) => el("optgroup", { label: plainSubject(c) },
-          ...tasks.filter((m) => moodleSubject(m) === c).map((m) => opt(String(m.cmid), `${m.title} (${shortDate(ymd(new Date(m.time * 1000)))})`)))));
+          ...tasks.filter((m) => moodleSubject(m) === c).map((m) => opt(String(m.cmid),
+            `${m.title}${(md.others || []).includes(m) && m.group ? ` [kita grupė: ${m.group}]` : ""} (${shortDate(ymd(new Date(m.time * 1000)))})`, m.cmid === curCmid)))));
       fields.push(el("div", { class: "vtp-mlink" },
         el("div", { class: "vtp-mlink-side" }, el("div", { class: "vtp-mlink-head" }, el("span", { class: "vtp-badge vtp-badge-graded" }, "mano.vilniustech.lt")),
           el("div", { class: "vtp-mlink-name" }, it.title), el("div", { class: "vtp-mhint" }, plainSubject(it.subject))),
@@ -1545,8 +1550,9 @@
       fields.push(el("div", { class: "vtp-mhint vtp-mhint-wide" }, "Susieti įrašai laiko juostoje rodomi kaip viena kortelė, su svetainės pavadinimu ir pažymiu."));
       apply = ((prev) => () => {
         prev();
-        if (!sel.value) return;
+        if (!sel.value) { if (curCmid) setPortalLink(key, null); return; }
         const cmid = Number(sel.value);
+        if (cmid === curCmid) return;
         const nk = noteKey(it);
         if (data.tlNotes?.[nk] && !data.tlNotes[`m:${cmid}`]) { data.tlNotes[`m:${cmid}`] = data.tlNotes[nk]; delete data.tlNotes[nk]; }
         setPortalLink(key, cmid);

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "mano.vilniustech pažymių skaičiuoklė",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Įrašyk spėjamus pažymius mano.vilniustech.lt, matyk galutinius pažymius, vidurkį ir visus atsiskaitymus (ir iš Moodle).",
   "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
   "permissions": ["storage", "alarms", "notifications"],
