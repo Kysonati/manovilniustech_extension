@@ -1950,7 +1950,7 @@
   // ---------- home page (/site/index): "Mano skydelis" ----------
   // =====================================================================
   // order matters: the bento grid packs tiles in this order (see .vtp-t-* in content.css)
-  const HOME_WIDGETS = [["next", "Kita paskaita", "clock-o"], ["today", "Šiandienos paskaitos", "calendar"], ["exams", "Artėjantys egzaminai", "graduation-cap"], ["grades", "Nauji pažymiai", "star-o"], ["week", "Atsiskaitymai šią savaitę", "check-square-o"], ["overdue", "Vėluojantys darbai", "exclamation-circle"]];
+  const HOME_WIDGETS = [["next", "Kita paskaita", "clock-o"], ["today", "Šiandienos paskaitos", "calendar"], ["exams", "Artėjantys egzaminai", "graduation-cap"], ["grades", "Naujausi pažymiai", "star-o"], ["week", "Atsiskaitymai šią savaitę", "check-square-o"], ["overdue", "Vėluojantys darbai", "exclamation-circle"]];
   let homeEl = null, homeLoading = false, homeWeekOpen = false, homeWeekShift = 0;
   const isHome = () => /^\/(site\/index)?\/?$/.test(location.pathname);
   // run something as if the current semester were chosen (the student may be looking at an old one)
@@ -2117,23 +2117,17 @@
       el("div", { class: "vtp-hlinks" }, el("a", { class: "vtp-hlink", href: "/results/site#vtp-atsiskaitymai" }, "Visi atsiskaitymai")));
   }
 
+  // "Naujausi pažymiai": the latest grades, ones not seen yet first and marked
   function homeGrades() {
-    const fresh = newGrades();
-    const all = gradeList();
-    if (!fresh.length) {
-      const last = all.filter((g) => parseYmd(g.date)).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
-      return el("div", {}, el("div", { class: "vtp-hempty" }, homeLoading ? "Tikrinami pažymiai…" : "Naujų pažymių nėra."),
-        last ? el("div", { class: "vtp-hsub" }, `Paskutinis: ${last.title}, ${plainSubject(last.subject)}: `, el("strong", {}, fmt(last.grade, Number.isInteger(last.grade) ? 0 : 1)), ` (${ymd(parseYmd(last.date))})`) : null);
-    }
-    return el("div", {},
-      el("div", { class: "vtp-hgrades" }, ...fresh.map((g) => el("div", { class: "vtp-hgrade" },
-        el("div", { class: "vtp-big-grade " + (g.src === "moodle" ? "vtp-grade-moodle" : "vtp-grade-site") + (isBad(g.grade) ? " vtp-bad" : "") }, fmt(g.grade, Number.isInteger(g.grade) ? 0 : 1)),
-        el("div", { class: "vtp-hdl-main" },
-          el("div", { class: "vtp-hdl-title" }, g.url ? el("a", { href: g.url, target: "_blank", rel: "noopener" }, g.title) : g.title),
-          el("div", { class: "vtp-hdl-sub" }, plainSubject(g.subject), g.src === "moodle" ? " · tik Moodle" : "", parseYmd(g.date) ? ` · ${ymd(parseYmd(g.date))}` : ""))))),
-      el("div", { class: "vtp-hlinks" },
-        el("button", { class: "vtp-hlink", type: "button", onclick: markGradesSeen }, "Pažymėti kaip matytus"),
-        el("a", { class: "vtp-hlink", href: "/results/site#vtp" }, "Skaičiuoklė")));
+    const fresh = new Set(newGrades().map((g) => g.key));
+    const dateOf = (g) => (parseYmd(g.date) ? ymd(parseYmd(g.date)) : "");
+    const list = gradeList().sort((a, b) => (fresh.has(b.key) - fresh.has(a.key)) || dateOf(b).localeCompare(dateOf(a))).slice(0, 8);
+    if (!list.length) return el("div", { class: "vtp-hempty" }, homeLoading ? "Tikrinami pažymiai…" : "Pažymių dar nėra.");
+    return el("div", { class: "vtp-hgrades" }, ...list.map((g) => el("div", { class: "vtp-hgrade" + (fresh.has(g.key) ? " vtp-hgrade-new" : "") },
+      el("div", { class: "vtp-big-grade " + (g.src === "moodle" ? "vtp-grade-moodle" : "vtp-grade-site") + (isBad(g.grade) ? " vtp-bad" : "") }, fmt(g.grade, Number.isInteger(g.grade) ? 0 : 1)),
+      el("div", { class: "vtp-hdl-main" },
+        el("div", { class: "vtp-hdl-title" }, g.url ? el("a", { href: g.url, target: "_blank", rel: "noopener" }, g.title) : g.title, fresh.has(g.key) ? el("span", { class: "vtp-new-tag" }, "nauja") : null),
+        el("div", { class: "vtp-hdl-sub" }, plainSubject(g.subject), g.src === "moodle" ? " · Moodle" : "", dateOf(g) ? ` · ${dateOf(g)}` : "")))));
   }
 
   // the next lecture that has not started yet (today or in the next two weeks)

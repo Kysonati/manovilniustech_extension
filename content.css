@@ -470,16 +470,24 @@ html.vtp-home-new section.content > .row > .col-md-9 { width: 100% !important; }
 .vtp-t-overdue .vtp-hdl { flex-direction: column; align-items: flex-start; gap: 1px; }
 .vtp-t-overdue .vtp-hdl-state { text-align: left; }
 footer.main-footer .faculty_ft p:has(#vtp-site-toggle) { white-space: nowrap; }
-/* calm colours: every tile white, its colour only in a small square behind the icon */
-.vtp-bento .vtp-tile { border-top: 0; }
-.vtp-bento-a .vtp-t-next { border-top: 0; }
-.vtp-tile-icon { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 2px; color: #fff; font-size: 12px; background: #97a0b3; flex: 0 0 24px; }
-.vtp-t-today .vtp-tile-icon { background: #3c8dbc; }
-.vtp-t-exams .vtp-tile-icon { background: #f39c12; }
-.vtp-t-grades .vtp-tile-icon { background: #00a65a; }
-.vtp-t-week .vtp-tile-icon { background: #00c0ef; }
-.vtp-t-overdue .vtp-tile-icon { background: #dd4b39; }
-.vtp-t-overdue:has(.vtp-hok) .vtp-tile-icon { background: #00a65a; }
-.vtp-bento-a .vtp-t-next .vtp-tile-icon { background: rgba(255,255,255,.18); color: #fff; }
+/* each tile a different light shade of blue; "Kita paskaita" is the darkest (solid site blue) */
+.vtp-t-today { background: #f4f9fd; }
+.vtp-t-exams { background: #d7e9f6; }
+.vtp-t-grades { background: #e4f0fa; }
+.vtp-t-week { background: #fbfdff; }
+.vtp-t-overdue { background: #c9dff1; }
+.vtp-bento .vtp-tile-title { color: #3d5466; }
+.vtp-bento .vtp-tile-icon { color: #3c8dbc; }
+.vtp-bento-a .vtp-t-next .vtp-tile-icon { color: rgba(255,255,255,.82); }
+.vtp-bento .vtp-lec, .vtp-bento .vtp-hdl, .vtp-bento .vtp-hexam, .vtp-bento .vtp-nextday { border-top-color: rgba(60,141,188,.15); }
+.vtp-t-today .vtp-lec-now { background: rgba(255,255,255,.7); }
+.vtp-t-grades .vtp-big-grade { background: #fff; }
 .vtp-t-exams .vtp-tile-kpi, .vtp-t-exams .vtp-hexam-in { color: #e08e0b; }
 .vtp-t-exams .vtp-hexam-soon, .vtp-t-exams .vtp-tile-kpi.vtp-kpi-bad { color: #c0392b; }
+.vtp-t-overdue:has(.vtp-hok) { border-top-color: #00a65a; }
+.vtp-new-tag { margin-left: 6px; padding: 0 5px; background: #00a65a; color: #fff; font-size: 10px; font-weight: 700; text-transform: uppercase; border-radius: 2px; vertical-align: 1px; }
+.vtp-t-grades .vtp-hgrade { gap: 10px; padding: 3px 0; }
+.vtp-t-grades .vtp-big-grade { flex: 0 0 32px; height: 32px; font-size: 17px; }
+.vtp-t-grades .vtp-hdl-title, .vtp-t-grades .vtp-hdl-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vtp-t-grades .vtp-hdl-title { font-size: 13px; }
+.vtp-t-grades .vtp-hdl-sub { font-size: 11px; }
