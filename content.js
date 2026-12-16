@@ -1949,7 +1949,8 @@
   // =====================================================================
   // ---------- home page (/site/index): "Mano skydelis" ----------
   // =====================================================================
-  const HOME_WIDGETS = [["today", "Šiandienos paskaitos"], ["next", "Kita paskaita"], ["week", "Atsiskaitymai šią savaitę"], ["grades", "Nauji pažymiai"], ["exams", "Artėjantys egzaminai"], ["overdue", "Vėluojantys darbai"]];
+  // order matters: the bento grid packs tiles in this order (see .vtp-t-* in content.css)
+  const HOME_WIDGETS = [["next", "Kita paskaita", "clock-o"], ["today", "Šiandienos paskaitos", "calendar"], ["exams", "Artėjantys egzaminai", "graduation-cap"], ["grades", "Nauji pažymiai", "star-o"], ["week", "Atsiskaitymai šią savaitę", "check-square-o"], ["overdue", "Vėluojantys darbai", "exclamation-circle"]];
   let homeEl = null, homeLoading = false, homeWeekOpen = false, homeWeekShift = 0;
   const isHome = () => /^\/(site\/index)?\/?$/.test(location.pathname);
   // run something as if the current semester were chosen (the student may be looking at an old one)
@@ -2015,15 +2016,33 @@
   const inMin = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min.` : `${Math.floor(m / 60)} val.${m % 60 ? ` ${m % 60} min.` : ""}`; };
   const shortDow = (d) => ["Pr", "An", "Tr", "Kt", "Pn", "Št", "Sk"][(d.getDay() + 6) % 7];
 
-  function homeBox(id, title, body, tools = []) {
-    const collapsed = !!data.homeCollapsed?.[id];
-    return el("div", { class: "box box-default vtp-hbox" + (collapsed ? " collapsed-box" : ""), "data-w": id },
-      el("div", { class: "box-header with-border" },
-        el("h3", { class: "box-title" }, title),
-        el("div", { class: "box-tools pull-right" }, ...tools,
-          el("button", { class: "btn btn-default btn-xs", title: collapsed ? "Išskleisti" : "Suskleisti", onclick: () => { data.homeCollapsed = { ...(data.homeCollapsed || {}), [id]: !collapsed }; save(); renderHome(); } }, el("i", { class: `fa fa-${collapsed ? "plus" : "minus"}` })),
-          el("button", { class: "btn btn-default btn-xs", title: "Paslėpti šį langelį", onclick: () => { data.homeHidden = { ...(data.homeHidden || {}), [id]: true }; save(); renderHome(); } }, el("i", { class: "fa fa-times" })))),
-      collapsed ? null : el("div", { class: "box-body" }, body));
+  // one bento tile: small label + icon, a big number (or a button) on the right
+  function homeBox(id, title, icon, body, kpi, extra) {
+    return el("div", { class: `vtp-tile vtp-t-${id}`, "data-w": id },
+      el("div", { class: "vtp-tile-head" },
+        el("i", { class: `fa fa-${icon} vtp-tile-icon` }),
+        el("span", { class: "vtp-tile-title" }, title),
+        kpi ? el("span", { class: "vtp-tile-kpi" + (kpi.tone ? ` vtp-kpi-${kpi.tone}` : "") }, kpi.value) : null,
+        extra || null),
+      el("div", { class: "vtp-tile-body" }, body));
+  }
+  // the big numbers in the tile corners
+  function homeKpis() {
+    const now = new Date(), dow = (now.getDay() + 6) % 7;
+    const items = withCurrentSem(() => timelineItems());
+    const week = items.filter((x) => { if (!x.date || x.kind === "graded") return false; const n = daysBetween(now, parseYmd(x.date)); return n >= -dow && n <= 6 - dow; }).length;
+    const overdue = items.filter((x) => itemState(x) === "missing").length;
+    const exam = items.filter((x) => (x.kind === "exam" || (x.kind === "moodle" && x.module === "quiz" && /egzamin/i.test(x.title))) && x.date && daysBetween(now, parseYmd(x.date)) >= 0)
+      .map((x) => daysBetween(now, parseYmd(x.date))).sort((a, b) => a - b)[0];
+    const fresh = data.seenGrades ? newGrades().length : 0;
+    const lec = lecturesOn(now).filter((l) => atTime(now, l.end) > now).length;
+    return {
+      today: data.timetable ? { value: lec ? `liko ${lec}` : "" } : null,
+      week: week ? { value: String(week) } : null,
+      overdue: { value: String(overdue), tone: overdue ? "bad" : "ok" },
+      exams: exam !== undefined ? { value: exam === 0 ? "šiandien" : `${exam} d.`, tone: exam <= 3 ? "bad" : "" } : null,
+      grades: fresh ? { value: `+${fresh}`, tone: "new" } : null,
+    };
   }
 
   function homeToday() {
@@ -2041,13 +2060,24 @@
         el("div", { class: "vtp-lec-room", title: l.roomLong || null }, l.room),
         el("div", { class: "vtp-lec-state" }, state === "now" ? `vyksta, liko ${inMin(en - now)}` : state === "future" && next === l ? `po ${inMin(st - now)}` : ""));
     });
-    const wk = weekOf(now);
+    if (homeWeekOpen) return homeWeekTable();
     return el("div", {},
-      el("div", { class: "vtp-hsub" }, `${WEEKDAYS[(now.getDay() + 6) % 7]}, ${ymd(now)}${wk ? ` · ${wk} savaitė` : ""}`),
       today.length ? el("div", { class: "vtp-lecs" }, ...rows) : el("div", { class: "vtp-hempty" }, "Šiandien paskaitų nėra."),
-      el("div", { class: "vtp-hlinks" },
-        el("button", { class: "vtp-hlink", type: "button", onclick: () => { homeWeekOpen = !homeWeekOpen; renderHome(); } }, homeWeekOpen ? "Slėpti savaitės tvarkaraštį" : "Visos savaitės tvarkaraštis")),
-      homeWeekOpen ? homeWeekTable() : null);
+      homeNextDay(now));
+  }
+  // the next day with lectures (within a week), shown small under today's list
+  function homeNextDay(now) {
+    for (let i = 1; i <= 7; i++) {
+      const d = startOfDay(now); d.setDate(d.getDate() + i);
+      const list = lecturesOn(d);
+      if (!list.length) continue;
+      const head = i === 1 ? "Rytoj" : i === 2 ? "Poryt" : WEEKDAYS[(d.getDay() + 6) % 7];
+      return el("div", { class: "vtp-nextday" },
+        el("div", { class: "vtp-nextday-head" }, `${head}, ${pad(d.getMonth() + 1)}-${pad(d.getDate())}`),
+        ...list.map((l) => el("div", { class: "vtp-nextday-row", title: [l.type, l.lecturer, l.roomLong].filter(Boolean).join("\n") },
+          el("span", { class: "vtp-nextday-time" }, `${l.start}–${l.end}`), el("span", { class: "vtp-nextday-subj" }, l.subj), el("span", { class: "vtp-nextday-room" }, l.room))));
+    }
+    return null;
   }
   function homeWeekTable() {
     const now = new Date();
@@ -2128,7 +2158,7 @@
       el("div", { class: "vtp-hnext-meta" }, `${when}–${l.end}`, l.type ? ` · ${l.type}` : ""),
       el("div", { class: "vtp-hnext-room" }, el("i", { class: "fa fa-map-marker" }), ` ${l.room}`, l.roomLong ? el("small", {}, ` ${l.roomLong}`) : null),
       l.lecturer ? el("div", { class: "vtp-hnext-meta" }, l.lecturer) : null,
-      current ? el("div", { class: "vtp-hsub vtp-hnow" }, `Dabar vyksta: ${current.l.subj} (${current.l.room}), liko ${inMin(current.en - now)}`) : null);
+      null);
   }
 
   function homeExams() {
@@ -2168,35 +2198,73 @@
   }
   function applySiteBlocks() {
     const { col, side, own } = siteBlocks();
-    const show = !!data.homeShowSite;
+    const show = !!data.homeOld; // "Grąžinti seną pradinio puslapio dizainą": the site's page as it was
     own.forEach((n) => (n.style.display = show ? "" : "none"));
     if (side) side.style.display = show ? "" : "none";
     if (col) col.style.width = show ? "" : "100%";
+    // the "Mano VILNIUS TECH" page title above the board: not needed
+    const head = document.querySelector("section.content-header");
+    if (head) head.style.display = show ? "" : "none";
+  }
+
+  // the toggle for the site's own news and events lives in the page footer
+  function siteToggle() {
+    let t = document.getElementById("vtp-site-toggle");
+    if (!t) {
+      t = el("button", { id: "vtp-site-toggle", class: "vtp-site-toggle", type: "button", onclick: () => { data.homeOld = !data.homeOld; save(); renderHome(); window.scrollTo(0, 0); } });
+      // the footer is ul.footer-wrapper (flex, space-between): the button goes in as its last item, at the right
+      const list = document.querySelector("footer.main-footer .footer-wrapper");
+      const foot = document.querySelector("footer.main-footer, footer");
+      if (list) list.append(el("li", { class: "vtp-site-toggle-li" }, t)); else if (foot) foot.append(t); else homeEl.after(t);
+      // the site's layout script sizes the page from the footer height: let it measure again
+      setTimeout(() => window.dispatchEvent(new Event("resize")), 0);
+    }
+    t.replaceChildren(el("i", { class: `fa fa-${data.homeOld ? "th-large" : "undo"}` }), data.homeOld ? "Naudoti naują pradinio puslapio dizainą" : "Grąžinti seną pradinio puslapio dizainą");
+  }
+  // the whole board fits the window: the grid gets the height left between its top and the footer
+  function fitHome() {
+    if (!homeEl) return;
+    const grid = homeEl.querySelector(".vtp-bento");
+    if (!grid) return;
+    if (window.innerWidth < 992 || data.homeOld) { grid.style.height = ""; return; }
+    const top = grid.getBoundingClientRect().top + window.scrollY;
+    const foot = document.querySelector("footer.main-footer");
+    const h = window.innerHeight - top - (foot ? foot.offsetHeight : 0) - 16;
+    grid.style.height = `${Math.max(480, h)}px`;
+    // whatever still sticks out below the window (paddings, margins): take it off too
+    const over = document.documentElement.scrollHeight - window.innerHeight;
+    if (over > 0) grid.style.height = `${Math.max(480, h - over)}px`;
   }
 
   function renderHome() {
     if (!homeEl) return;
-    const shown = HOME_WIDGETS.filter(([id]) => !data.homeHidden?.[id]);
+    if (data.homeOld) {
+      homeEl.replaceChildren();
+      applySiteBlocks(); siteToggle();
+      const siteTt = document.querySelector(".students-timetable-box");
+      if (siteTt) siteTt.style.display = "";
+      return;
+    }
     const body = { today: homeToday, next: homeNext, week: homeWeek, grades: homeGrades, exams: homeExams, overdue: homeOverdue };
-    const fresh = data.seenGrades ? newGrades().length : 0;
+    const kpi = homeKpis();
+    const extra = { today: el("button", { class: "vtp-tile-toggle", type: "button", onclick: () => { homeWeekOpen = !homeWeekOpen; homeWeekShift = 0; renderHome(); } }, homeWeekOpen ? "Šiandien" : "Visa savaitė"),
+      grades: kpi.grades ? el("button", { class: "vtp-tile-toggle", type: "button", title: "Pažymėti kaip matytus", onclick: markGradesSeen }, el("i", { class: "fa fa-check" }), " Matyta") : null };
     homeEl.replaceChildren(
-      el("div", { class: "vtp-home-grid" }, ...shown.map(([id, title]) => homeBox(id, id === "grades" && fresh ? `${title} (${fresh})` : title, body[id]()))),
-      el("div", { class: "vtp-home-hidden" },
-        HOME_WIDGETS.length - shown.length ? [`Paslėpta langelių: ${HOME_WIDGETS.length - shown.length}. `,
-          el("button", { class: "vtp-hlink", type: "button", onclick: () => { data.homeHidden = {}; save(); renderHome(); } }, "Rodyti visus"), " · "] : [],
-        el("button", { class: "vtp-hlink", type: "button", onclick: () => { data.homeShowSite = !data.homeShowSite; save(); renderHome(); } },
-          data.homeShowSite ? "Slėpti svetainės skelbimus ir renginius" : "Rodyti svetainės skelbimus ir renginius")));
+      el("div", { class: "vtp-bento" }, ...HOME_WIDGETS.map(([id, title, icon]) =>
+        homeBox(id, id === "today" && homeWeekOpen ? "Savaitės tvarkaraštis" : title, icon, body[id](), id === "today" && homeWeekOpen ? null : kpi[id], extra[id]))));
     applySiteBlocks();
+    siteToggle();
+    fitHome();
     // the site's own timetable box shows the same as "Šiandienos paskaitos"
     const siteTt = document.querySelector(".students-timetable-box");
-    if (siteTt) siteTt.style.display = data.homeHidden?.today ? "" : "none";
+    if (siteTt) siteTt.style.display = "none";
   }
 
   async function setupHome() {
     if (!isHome()) return;
     const col = document.querySelector("section.content .row > .col-md-9") || document.querySelector("section.content");
     if (!col) return;
-    homeEl = el("div", { id: "vtp-home" });
+    homeEl = el("div", { id: "vtp-home", class: "vtp-bento-a" });
     col.prepend(homeEl);
     renderHome();
     homeLoading = true;
@@ -2217,6 +2285,8 @@
       syncMoodle(false);
     } finally { homeLoading = false; renderHome(); }
     chrome.storage.onChanged?.addListener((ch, area) => { if (area === "local" && ch[MOODLE_KEY]) renderHome(); });
+    window.addEventListener("resize", fitHome);
+    setTimeout(fitHome, 500); setTimeout(fitHome, 2000); // the site's own layout script resizes the page after load
     setInterval(renderHome, 60 * 1000); // "po 25 min." keeps counting
   }
 

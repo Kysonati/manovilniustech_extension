@@ -7,7 +7,7 @@ Plėtinys prie „Studijų rezultatų“ prideda du skirtukus:
 - **Skaičiuoklė.** Įrašai spėjamus pažymius ir matai kaupiamąjį balą, galutinį pažymį ir semestro svertinį vidurkį. Galima pasirinkti ir senus semestrus.
 - **Ko reikia egzamine?** Kiekvienam dalykui parodo, kokio egzamino pažymio reikia norimam galutiniam (5–10).
 - **Prisegti puslapiai.** Užvedus pelę ant meniu punkto ar skirtuko, atsiranda 📌. Paspaudus jis prisegamas šoniniame meniu po „Pradžia“.
-- **Pradžios puslapis.** Šiandienos paskaitos (su visos savaitės tvarkaraščiu pagal 1/2 savaitę), kita paskaita, šios savaitės atsiskaitymai, nauji pažymiai, artėjantys egzaminai ir vėluojantys darbai. Valdiklius galima suskleisti ar paslėpti. Svetainės skelbimai ir renginiai paslėpti, bet juos galima parodyti. Raudonas „Reikia pagalbos?“ mygtukas paslėptas.
+- **Pradžios puslapis.** Šiandienos paskaitos (su visos savaitės tvarkaraščiu pagal 1/2 savaitę), kita paskaita, šios savaitės atsiskaitymai, nauji pažymiai, artėjantys egzaminai ir vėluojantys darbai. Viskas telpa viename ekrane. Footeryje yra „Grąžinti seną pradinio puslapio dizainą“. Raudonas „Reikia pagalbos?“ mygtukas paslėptas.
 - **Atsiskaitymai.** Laiko juosta (su filtrais pagal dalyką, būseną, tipą, šaltinį, laikotarpį, pažymį ir paieška) su egzaminais, įvertintais darbais, Moodle užduotimis (terminai, pateikta ar ne, pažymiai ir dėstytojų komentarai) ir tavo įrašais. Ją galima eksportuoti į kalendorių (.ics), o paskaitų tvarkaraštį taip pat.
 
 Moodle duomenys atnaujinami fone kas valandą. Jei prisijungimas prie Moodle baigėsi, plėtinys parodo pranešimą.

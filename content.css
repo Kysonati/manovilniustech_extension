@@ -338,11 +338,6 @@ textarea.vtp-minput { height: auto; resize: vertical; line-height: 1.4; }
 .vtp-pin-add .fa { transform: rotate(45deg); }
 
 /* =================== home page: "Mano skydelis" =================== */
-#vtp-home { margin-bottom: 20px; }
-.vtp-home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0 20px; align-items: start; }
-.vtp-home-grid .vtp-hbox { margin-bottom: 20px; }
-.vtp-hbox .box-body { padding: 12px 15px 14px; }
-.vtp-hbox .box-tools .btn { margin-left: 3px; }
 .vtp-hempty { color: #8a99a6; padding: 6px 0; }
 .vtp-hok { color: #2e7d32; }
 .vtp-hsub { color: #5b6b78; font-size: 12px; margin-bottom: 8px; }
@@ -350,7 +345,6 @@ textarea.vtp-minput { height: auto; resize: vertical; line-height: 1.4; }
 .vtp-hlink { background: none; border: 0; padding: 0; color: #4aa3d0; font-size: 12px; font-weight: 600; text-transform: uppercase; cursor: pointer; }
 .vtp-hlink:hover { text-decoration: underline; }
 .vtp-hwarn { margin-top: 10px; padding: 7px 10px; background: #fdf5f4; border: 1px solid #edcfcb; color: #a0362b; font-size: 13px; }
-.vtp-home-hidden { text-align: right; font-size: 12px; color: #8a99a6; margin-top: -6px; }
 /* lectures */
 .vtp-lecs { display: flex; flex-direction: column; }
 .vtp-lec { display: grid; grid-template-columns: 92px 1fr auto; grid-template-areas: "time main room" "time main state"; column-gap: 12px; padding: 8px 0; border-top: 1px solid #f0f2f4; }
@@ -362,7 +356,7 @@ textarea.vtp-minput { height: auto; resize: vertical; line-height: 1.4; }
 .vtp-lec-room { grid-area: room; text-align: right; font-size: 13px; }
 .vtp-lec-state { grid-area: state; text-align: right; font-size: 12px; color: #1d7fb0; font-weight: 600; }
 .vtp-lec-past { opacity: .45; }
-.vtp-lec-now { background: #f0f8fc; margin: 0 -15px; padding: 8px 15px; box-shadow: inset 3px 0 0 #5bb5d5; }
+.vtp-lec-now { background: #f0f8fc; margin: 0 -18px; padding: 8px 18px; box-shadow: inset 3px 0 0 #5bb5d5; }
 /* week timetable */
 .vtp-week { margin-top: 12px; border-top: 1px solid #f0f2f4; padding-top: 10px; }
 .vtp-week-nav { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; font-weight: 600; }
@@ -399,3 +393,59 @@ textarea.vtp-minput { height: auto; resize: vertical; line-height: 1.4; }
 
 /* the site's red "Reikia pagalbos?" pop-up keeps coming back: hidden */
 #feedback-btn { display: none !important; }
+
+/* ---- home page: bento grid ---- */
+.vtp-bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: row dense; gap: 14px; align-items: stretch; min-height: 480px; }
+.vtp-tile { position: relative; background: #fff; border-radius: 2px; border-top: 3px solid #d2d6de; padding: 12px 18px 12px; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.vtp-tile-body { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.vtp-t-next { grid-column: span 2; }
+.vtp-t-today { grid-column: span 2; grid-row: span 2; }
+.vtp-t-exams, .vtp-t-grades, .vtp-t-overdue { grid-column: span 1; }
+.vtp-t-week { grid-column: span 3; }
+.vtp-tile-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; min-height: 24px; flex: 0 0 auto; }
+.vtp-tile-icon { color: #8a99a6; width: 14px; text-align: center; }
+.vtp-tile-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #5b6b78; flex: 1 1 auto; min-width: 0; }
+.vtp-tile-kpi { white-space: nowrap; font-size: 22px; font-weight: 700; line-height: 1; color: #333; font-variant-numeric: tabular-nums; }
+.vtp-tile-head .vtp-tile-kpi:empty { display: none; }
+.vtp-t-today .vtp-tile-kpi { font-size: 13px; font-weight: 600; color: #8a99a6; }
+.vtp-kpi-bad { color: #c0392b; }
+.vtp-kpi-ok { color: #2e7d32; }
+.vtp-kpi-new { color: #00a65a; }
+.vtp-tile:hover /* coloured top lines, like the site's box-primary / box-danger boxes */
+.vtp-t-next { border-top-color: #3c8dbc; }
+.vtp-t-today { border-top-color: #3c8dbc; }
+.vtp-t-exams { border-top-color: #f39c12; }
+.vtp-t-grades { border-top-color: #00a65a; }
+.vtp-t-week { border-top-color: #00c0ef; }
+.vtp-t-overdue { border-top-color: #dd4b39; }
+/* "Kita paskaita": the big tile */
+.vtp-hnext-in { font-size: 34px; font-weight: 700; color: #3c8dbc; line-height: 1.05; letter-spacing: -.01em; }
+.vtp-hnext-subj { font-size: 17px; font-weight: 600; margin-top: 4px; }
+.vtp-hnext-room { margin-top: 4px; font-size: 15px; font-weight: 600; }
+/* variant A: the next-lecture tile filled with the site's blue */
+.vtp-bento-a .vtp-t-next { background: #3c8dbc; border-top-color: #3c8dbc; color: #fff; }
+.vtp-bento-a .vtp-t-next .vtp-tile-title, .vtp-bento-a .vtp-t-next .vtp-tile-icon, .vtp-bento-a .vtp-t-next .vtp-hnext-meta, .vtp-bento-a .vtp-t-next .vtp-hnext-room small, .vtp-bento-a .vtp-t-next .vtp-hsub { color: rgba(255,255,255,.82); }
+.vtp-bento-a .vtp-t-next .vtp-hnext-in { color: #fff; }
+@media (max-width: 991px) {
+  .vtp-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
+  .vtp-tile-body { overflow: visible; }
+  .vtp-t-next, .vtp-t-today, .vtp-t-week { grid-column: 1 / -1; grid-row: auto; }
+}
+.vtp-t-exams .vtp-hexam-in { flex-basis: 58px; }
+.vtp-nextday { margin-top: 14px; padding-top: 10px; border-top: 1px dashed #e3e8ec; }
+.vtp-nextday-head { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #8a99a6; margin-bottom: 4px; }
+.vtp-nextday-row { display: grid; grid-template-columns: 92px 1fr auto; column-gap: 12px; padding: 3px 0; font-size: 13px; color: #5b6b78; }
+.vtp-nextday-time { font-variant-numeric: tabular-nums; }
+.vtp-nextday-room { color: #8a99a6; }
+.vtp-tile-toggle { white-space: nowrap; background: none; border: 1px solid #d2d6de; border-radius: 2px; padding: 1px 8px; font-size: 12px; color: #3c8dbc; cursor: pointer; }
+.vtp-tile-toggle:hover { border-color: #3c8dbc; }
+.vtp-t-today .vtp-week { margin-top: 0; border-top: 0; padding-top: 0; }
+#vtp-site-toggle.vtp-site-toggle { margin: 0; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: rgba(255,255,255,.5); font-size: 14px; font-family: inherit; line-height: 19px; white-space: nowrap; cursor: pointer; }
+#vtp-site-toggle.vtp-site-toggle:hover { color: #fff; }
+.vtp-lec { padding: 6px 8px; }
+.vtp-tile .vtp-lec-now { margin: 0; padding: 6px 8px; }
+.vtp-nextday-row { padding-left: 8px; padding-right: 8px; }
+.vtp-t-grades .vtp-hlinks { display: none; }
+/* the footer list has a 10px bottom margin that sticks out below the page and makes it scroll */
+footer.main-footer .footer-wrapper { margin-bottom: 0; }
+.vtp-site-toggle-li { list-style: none; order: 0; align-self: flex-start; margin-right: 24px; }
