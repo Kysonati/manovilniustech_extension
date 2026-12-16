@@ -457,35 +457,6 @@ html.vtp-home-new section.content > .row > .col-md-9 > :not(#vtp-home):not(.brow
 html.vtp-home-new section.content > .row > .col-md-9 { width: 100% !important; }
 
 /* ---- tiles each get their own look (flat, in the site's colours) ---- */
-/* Artėjantys egzaminai: dark like the site's sidebar */
-.vtp-t-exams { background: #222d32; border-top: 0; color: #fff; }
-.vtp-t-exams .vtp-tile-title { color: #b8c7ce; }
-.vtp-t-exams .vtp-tile-icon { color: #f39c12; }
-.vtp-t-exams .vtp-tile-kpi { color: #f39c12; }
-.vtp-t-exams .vtp-tile-kpi.vtp-kpi-bad { color: #ff6b5a; }
-.vtp-t-exams .vtp-hexam { border-top-color: rgba(255,255,255,.08); }
-.vtp-t-exams .vtp-hdl-title { color: #fff; }
-.vtp-t-exams .vtp-hdl-sub { color: #8aa4af; }
-.vtp-t-exams .vtp-hexam-in { color: #f39c12; }
-.vtp-t-exams .vtp-hexam-soon { color: #ff6b5a; }
-.vtp-t-exams .vtp-hempty { color: #8aa4af; }
-/* Vėluojantys darbai: red tint with a thick red edge */
-.vtp-t-overdue { background: #fbefed; border-top: 0; border-left: 4px solid #dd4b39; }
-.vtp-t-overdue .vtp-tile-title, .vtp-t-overdue .vtp-tile-icon { color: #b03a2e; }
-.vtp-t-overdue .vtp-hdl { border-top-color: #f1d6d2; }
-.vtp-t-overdue .vtp-tile-kpi.vtp-kpi-ok { color: #2e7d32; }
-.vtp-t-overdue:has(.vtp-hok) { background: #eef7ee; border-left-color: #00a65a; }
-.vtp-t-overdue:has(.vtp-hok) .vtp-tile-title, .vtp-t-overdue:has(.vtp-hok) .vtp-tile-icon { color: #2e7d32; }
-/* Šiandienos paskaitos: a rail with dots, like the Atsiskaitymai timeline */
-.vtp-t-today { border-top: 0; }
-.vtp-t-today .vtp-lecs { margin-left: 6px; }
-.vtp-t-today .vtp-lec { position: relative; border-top: 0; border-left: 2px solid #e3e8ec; padding: 8px 8px 8px 18px; }
-.vtp-t-today .vtp-lec::before { content: ""; position: absolute; left: -7px; top: 12px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #3c8dbc; }
-.vtp-t-today .vtp-lec-past::before { background: #d2d6de; border-color: #d2d6de; }
-.vtp-t-today .vtp-lec-now::before { background: #3c8dbc; }
-.vtp-t-today .vtp-tile .vtp-lec-now, .vtp-t-today .vtp-lec-now { margin: 0; padding: 8px 8px 8px 18px; background: #eef6fb; box-shadow: none; }
-.vtp-t-today .vtp-lec-past { opacity: 1; color: #97a0b3; }
-.vtp-t-today .vtp-lec-past .vtp-lec-subj { font-weight: 400; }
 /* Nauji pažymiai: grades in square cells */
 .vtp-t-grades .vtp-big-grade { flex: 0 0 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: #f4f6f8; font-size: 22px; }
 .vtp-t-grades .vtp-hgrade { border-top: 0; padding: 5px 0; }
@@ -499,3 +470,16 @@ html.vtp-home-new section.content > .row > .col-md-9 { width: 100% !important; }
 .vtp-t-overdue .vtp-hdl { flex-direction: column; align-items: flex-start; gap: 1px; }
 .vtp-t-overdue .vtp-hdl-state { text-align: left; }
 footer.main-footer .faculty_ft p:has(#vtp-site-toggle) { white-space: nowrap; }
+/* calm colours: every tile white, its colour only in a small square behind the icon */
+.vtp-bento .vtp-tile { border-top: 0; }
+.vtp-bento-a .vtp-t-next { border-top: 0; }
+.vtp-tile-icon { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 2px; color: #fff; font-size: 12px; background: #97a0b3; flex: 0 0 24px; }
+.vtp-t-today .vtp-tile-icon { background: #3c8dbc; }
+.vtp-t-exams .vtp-tile-icon { background: #f39c12; }
+.vtp-t-grades .vtp-tile-icon { background: #00a65a; }
+.vtp-t-week .vtp-tile-icon { background: #00c0ef; }
+.vtp-t-overdue .vtp-tile-icon { background: #dd4b39; }
+.vtp-t-overdue:has(.vtp-hok) .vtp-tile-icon { background: #00a65a; }
+.vtp-bento-a .vtp-t-next .vtp-tile-icon { background: rgba(255,255,255,.18); color: #fff; }
+.vtp-t-exams .vtp-tile-kpi, .vtp-t-exams .vtp-hexam-in { color: #e08e0b; }
+.vtp-t-exams .vtp-hexam-soon, .vtp-t-exams .vtp-tile-kpi.vtp-kpi-bad { color: #c0392b; }
