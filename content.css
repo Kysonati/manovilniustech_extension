@@ -440,17 +440,62 @@ textarea.vtp-minput { height: auto; resize: vertical; line-height: 1.4; }
 .vtp-tile-toggle { white-space: nowrap; background: none; border: 1px solid #d2d6de; border-radius: 2px; padding: 1px 8px; font-size: 12px; color: #3c8dbc; cursor: pointer; }
 .vtp-tile-toggle:hover { border-color: #3c8dbc; }
 .vtp-t-today .vtp-week { margin-top: 0; border-top: 0; padding-top: 0; }
-#vtp-site-toggle.vtp-site-toggle { margin: 0; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: rgba(255,255,255,.5); font-size: 14px; font-family: inherit; line-height: 19px; white-space: nowrap; cursor: pointer; }
+#vtp-site-toggle.vtp-site-toggle { display: inline; margin: 0; background: none; border: 0; padding: 0; color: rgba(255,255,255,.5); font: inherit; font-size: 14px; line-height: inherit; white-space: nowrap; cursor: pointer; }
 #vtp-site-toggle.vtp-site-toggle:hover { color: #fff; }
+#vtp-site-toggle .fa { margin-right: 6px; }
+.vtp-foot-div { margin: 0 12px; color: rgba(255,255,255,.5); }
 .vtp-lec { padding: 6px 8px; }
 .vtp-tile .vtp-lec-now { margin: 0; padding: 6px 8px; }
 .vtp-nextday-row { padding-left: 8px; padding-right: 8px; }
 .vtp-t-grades .vtp-hlinks { display: none; }
 /* the footer list has a 10px bottom margin that sticks out below the page and makes it scroll */
 footer.main-footer .footer-wrapper { margin-bottom: 0; }
-.vtp-site-toggle-li { list-style: none; order: 0; align-self: flex-start; margin-right: 24px; }
 /* new home page: the site's own blocks (news, announcements, events, page title) stay hidden */
 html.vtp-home-new section.content-header,
 html.vtp-home-new section.content > .row > .col-md-3,
 html.vtp-home-new section.content > .row > .col-md-9 > :not(#vtp-home):not(.browser-notification):not(.browser-notification-explorer):not(.notification-student-gone) { display: none !important; }
 html.vtp-home-new section.content > .row > .col-md-9 { width: 100% !important; }
+
+/* ---- tiles each get their own look (flat, in the site's colours) ---- */
+/* Artėjantys egzaminai: dark like the site's sidebar */
+.vtp-t-exams { background: #222d32; border-top: 0; color: #fff; }
+.vtp-t-exams .vtp-tile-title { color: #b8c7ce; }
+.vtp-t-exams .vtp-tile-icon { color: #f39c12; }
+.vtp-t-exams .vtp-tile-kpi { color: #f39c12; }
+.vtp-t-exams .vtp-tile-kpi.vtp-kpi-bad { color: #ff6b5a; }
+.vtp-t-exams .vtp-hexam { border-top-color: rgba(255,255,255,.08); }
+.vtp-t-exams .vtp-hdl-title { color: #fff; }
+.vtp-t-exams .vtp-hdl-sub { color: #8aa4af; }
+.vtp-t-exams .vtp-hexam-in { color: #f39c12; }
+.vtp-t-exams .vtp-hexam-soon { color: #ff6b5a; }
+.vtp-t-exams .vtp-hempty { color: #8aa4af; }
+/* Vėluojantys darbai: red tint with a thick red edge */
+.vtp-t-overdue { background: #fbefed; border-top: 0; border-left: 4px solid #dd4b39; }
+.vtp-t-overdue .vtp-tile-title, .vtp-t-overdue .vtp-tile-icon { color: #b03a2e; }
+.vtp-t-overdue .vtp-hdl { border-top-color: #f1d6d2; }
+.vtp-t-overdue .vtp-tile-kpi.vtp-kpi-ok { color: #2e7d32; }
+.vtp-t-overdue:has(.vtp-hok) { background: #eef7ee; border-left-color: #00a65a; }
+.vtp-t-overdue:has(.vtp-hok) .vtp-tile-title, .vtp-t-overdue:has(.vtp-hok) .vtp-tile-icon { color: #2e7d32; }
+/* Šiandienos paskaitos: a rail with dots, like the Atsiskaitymai timeline */
+.vtp-t-today { border-top: 0; }
+.vtp-t-today .vtp-lecs { margin-left: 6px; }
+.vtp-t-today .vtp-lec { position: relative; border-top: 0; border-left: 2px solid #e3e8ec; padding: 8px 8px 8px 18px; }
+.vtp-t-today .vtp-lec::before { content: ""; position: absolute; left: -7px; top: 12px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #3c8dbc; }
+.vtp-t-today .vtp-lec-past::before { background: #d2d6de; border-color: #d2d6de; }
+.vtp-t-today .vtp-lec-now::before { background: #3c8dbc; }
+.vtp-t-today .vtp-tile .vtp-lec-now, .vtp-t-today .vtp-lec-now { margin: 0; padding: 8px 8px 8px 18px; background: #eef6fb; box-shadow: none; }
+.vtp-t-today .vtp-lec-past { opacity: 1; color: #97a0b3; }
+.vtp-t-today .vtp-lec-past .vtp-lec-subj { font-weight: 400; }
+/* Nauji pažymiai: grades in square cells */
+.vtp-t-grades .vtp-big-grade { flex: 0 0 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: #f4f6f8; font-size: 22px; }
+.vtp-t-grades .vtp-hgrade { border-top: 0; padding: 5px 0; }
+/* Atsiskaitymai šią savaitę: calendar date squares */
+.vtp-chip { flex: 0 0 42px; text-align: center; border: 1px solid #d2d6de; background: #fff; line-height: 1; }
+.vtp-chip-dow { background: #f4f6f8; border-bottom: 1px solid #d2d6de; font-size: 10px; font-weight: 700; text-transform: uppercase; color: #5b6b78; padding: 3px 0; }
+.vtp-chip-day { font-size: 18px; font-weight: 700; padding: 4px 0 5px; }
+.vtp-chip-today { border-color: #00c0ef; }
+.vtp-chip-today .vtp-chip-dow { background: #00c0ef; border-bottom-color: #00c0ef; color: #fff; }
+.vtp-hdl-time { flex: 0 0 44px; font-size: 13px; font-weight: 600; color: #5b6b78; font-variant-numeric: tabular-nums; }
+.vtp-t-overdue .vtp-hdl { flex-direction: column; align-items: flex-start; gap: 1px; }
+.vtp-t-overdue .vtp-hdl-state { text-align: left; }
+footer.main-footer .faculty_ft p:has(#vtp-site-toggle) { white-space: nowrap; }

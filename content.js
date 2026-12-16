@@ -2105,7 +2105,8 @@
     const row = (x) => {
       const st = itemState(x), d = parseYmd(x.date);
       return el("div", { class: `vtp-hdl vtp-hdl-${st || "none"}` },
-        el("div", { class: "vtp-hdl-day" + (ymd(d) === ymd(now) ? " vtp-hdl-today" : "") }, `${shortDow(d)} ${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, x.time ? el("small", {}, ` ${x.time.split("–").pop()}`) : null),
+        el("div", { class: "vtp-chip" + (ymd(d) === ymd(now) ? " vtp-chip-today" : "") }, el("div", { class: "vtp-chip-dow" }, shortDow(d)), el("div", { class: "vtp-chip-day" }, String(d.getDate()))),
+        x.time ? el("div", { class: "vtp-hdl-time" }, x.time.split("–").pop()) : el("div", { class: "vtp-hdl-time" }),
         el("div", { class: "vtp-hdl-main" }, el("div", { class: "vtp-hdl-title" }, x.linked || String(x.title).split(/\s+\/\s+/)[0]), el("div", { class: "vtp-hdl-sub" }, plainSubject(x.subject))),
         el("div", { class: "vtp-hdl-state" }, x.kind === "moodle" ? moodleState(x.src) : x.kind === "exam" ? el("span", { class: "vtp-pill" }, "egzaminas") : x.kind === "custom" ? (x.done ? "atlikta" : "") : ""));
     };
@@ -2215,9 +2216,11 @@
     if (!t) {
       t = el("button", { id: "vtp-site-toggle", class: "vtp-site-toggle", type: "button", onclick: () => { data.homeOld = !data.homeOld; save(); renderHome(); window.scrollTo(0, 0); } });
       // the footer is ul.footer-wrapper (flex, space-between): the button goes in as its last item, at the right
-      const list = document.querySelector("footer.main-footer .footer-wrapper");
+      // bottom right, just left of "Fundamentinių mokslų fakultetas", with the site's own "|" divider between
+      const fac = document.querySelector("footer.main-footer .faculty_ft p");
       const foot = document.querySelector("footer.main-footer, footer");
-      if (list) list.append(el("li", { class: "vtp-site-toggle-li" }, t)); else if (foot) foot.append(t); else homeEl.after(t);
+      if (fac) fac.prepend(t, el("span", { class: "vtp-foot-div" }, "|"));
+      else if (foot) foot.append(t); else homeEl.after(t);
       // the site's layout script sizes the page from the footer height: let it measure again
       setTimeout(() => window.dispatchEvent(new Event("resize")), 0);
     }
