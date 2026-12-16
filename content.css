@@ -449,3 +449,8 @@ textarea.vtp-minput { height: auto; resize: vertical; line-height: 1.4; }
 /* the footer list has a 10px bottom margin that sticks out below the page and makes it scroll */
 footer.main-footer .footer-wrapper { margin-bottom: 0; }
 .vtp-site-toggle-li { list-style: none; order: 0; align-self: flex-start; margin-right: 24px; }
+/* new home page: the site's own blocks (news, announcements, events, page title) stay hidden */
+html.vtp-home-new section.content-header,
+html.vtp-home-new section.content > .row > .col-md-3,
+html.vtp-home-new section.content > .row > .col-md-9 > :not(#vtp-home):not(.browser-notification):not(.browser-notification-explorer):not(.notification-student-gone) { display: none !important; }
+html.vtp-home-new section.content > .row > .col-md-9 { width: 100% !important; }

@@ -2199,6 +2199,8 @@
   function applySiteBlocks() {
     const { col, side, own } = siteBlocks();
     const show = !!data.homeOld; // "Grąžinti seną pradinio puslapio dizainą": the site's page as it was
+    // CSS does the hiding (content.css, html.vtp-home-new), so blocks the site shows or loads later stay hidden too
+    document.documentElement.classList.toggle("vtp-home-new", !show);
     own.forEach((n) => (n.style.display = show ? "" : "none"));
     if (side) side.style.display = show ? "" : "none";
     if (col) col.style.width = show ? "" : "100%";
